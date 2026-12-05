@@ -7,17 +7,16 @@ Authors@R: c(
            comment = "STalign and its C++ LDDMM engine, https://github.com/JEFworks-Lab/STalign"),
     person("Package", "Maintainer", email = "maintainer@example.com", role = "cre"))
 Description: Runs the CPU C++ engine of the 'STalign' Python package (LDDMM for 2D images,
-    and a 3D volume to 2D slice) from R through 'Rcpp'. Only the engine and the little
-    set-up it needs (velocity grid and smoothing kernel) are included; there are no
-    pre-fit, data-driven defaults, plotting or point-transformation helpers.
+    and a 3D volume to 2D slice) from R through 'Rcpp'. Only the engine, the little
+    set-up it needs (velocity grid and smoothing kernel) and the rasterization of a point
+    cloud into an image are included; there are no pre-fit, data-driven defaults, plotting
+    or point-transformation helpers.
 License: GPL-3
 Encoding: UTF-8
-Depends: R (>= 3.5.0)
 Imports: Rcpp
 LinkingTo: Rcpp
 Suggests: knitr, rmarkdown, testthat (>= 3.0.0)
 VignetteBuilder: knitr
-LazyData: true
 SystemRequirements: C++17
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)

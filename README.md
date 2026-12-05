@@ -10,6 +10,9 @@ A minimal R interface to the C++ LDDMM engine of the Python package
 * `R/lddmm.R` is one function, `lddmm()`, plus the two bits of set-up the engine needs (the
   velocity grid and the smoothing kernel, ports of `velocity_grid` / `kernels` in
   `_lddmm_common.py`).
+* `R/rasterize.R` and `src/rasterize.cpp` are `rasterize()`, which turns a point cloud into the
+  density image `lddmm()` needs: the C++ port of `STalign.rasterize` (`_raster.py`), without the
+  figure it draws.
 
 It runs both engines: 2D image to 2D image (`LDDMM`) and 3D volume to 2D slice
 (`LDDMM_3D_to_slice`), chosen by the number of axes of the source.
@@ -48,6 +51,21 @@ The result also holds `v` and its grid `xv` (the velocity field, `nt` x grid x `
 `WM`, `WB`, `WA`, `fAI` (deformed source after the contrast fit), and, when they exist, `Xs` (3D)
 and `pointsIt` (landmarks mapped to the target). `?lddmm` documents every argument.
 
+To align point clouds (cells, spots), rasterize them first. `rasterize()` returns the pixel
+coordinates and the image in exactly the layout `lddmm()` takes:
+
+```r
+# source_cells, target_cells: data frames with the x and y position (micrometers) of each cell.
+# The source must already be roughly in the pose of the target: there is no affine pre-fit.
+src <- rasterize(source_cells$x, source_cells$y, dx = 30, blur = 1.5)   # list(x, y, M)
+tgt <- rasterize(target_cells$x, target_cells$y, dx = 30, blur = 1.5)
+res <- lddmm(list(src$y, src$x), src$M, list(tgt$y, tgt$x), tgt$M, niter = 3000)
+```
+
+The package ships two MERFISH sections of the adult mouse brain in `inst/extdata`.
+`vignette("lddmm-merfish")` aligns them, including the rough initial rotation, with before / after
+figures.
+
 Conventions are those of the Python package: channels first (`I` is `c(C, n1, n2)`; a plain
 matrix is one channel), the first axis is the row axis, `xI` / `xJ` are lists of pixel
 coordinates per axis, landmarks are `N x 2` (row, column) matrices, and coordinates are in
@@ -62,7 +80,10 @@ Deliberately left out, to keep this a bare interface to the engine:
   `epV` and `niter` default to the fixed values of STalign 1.0 (Python's `legacy_defaults=True`),
   which depend on the scale of your data, so set them for it;
 * the mixture EM for the weights (the engine has it; it is not exposed here), warm starts from a
-  given `v`, `niter = 0`, plotting, and the point / image transformation helpers.
+  given `v`, `niter = 0`, plotting, and the point / image transformation helpers;
+* of the rasterization helpers, `rasterize_with_signal`, `normalize` and the `draw` figure.
+  `rasterize()` itself takes every other argument of `STalign.rasterize` (`g`, `dx`, `blur`,
+  `expand`, `wavelet_magnitude`, `use_windowing`, `blur_um`), except that `blur` must be positive.
 
 ## Notes
 
@@ -80,3 +101,14 @@ fixed `muA` / `muB` and affine step control, and 3D volume -> slice. After 60 it
 the weights, the deformed images, `Xs`, the mapped landmarks and the energies all agree to about 1e-15
 (relative). `tests/testthat/test-lddmm.R` keeps a regression against the original engine's numbers,
 and checks axis order, thread independence, the 3D and landmark paths, and input validation.
+
+`rasterize()` was compared against the Python package's own `rasterize` (`STalign/_raster.py`, run
+directly) on 11 cases: the two MERFISH sections of `inst/extdata` at four settings (the vignette's,
+two pixel sizes with `blur_um`, and `expand = 1.5`), a 100k-cell cloud with random weights, one
+and three blur scales with and without `wavelet_magnitude`, recycled weights,
+`use_windowing = FALSE`, cells on exact half-pixel rounding ties, and a coarse grid where most
+windows are clipped at the border. The pixel grids are bit-identical and the images agree to a
+relative difference of at most 5.2e-15 (largest value). `tests/testthat/test-rasterize.R` keeps a
+regression against Python's numbers (`tests/testthat/fixtures/rasterize-reference.rds`, rebuilt with
+`data-raw/make_rasterize_reference.R`) with the criterion of the Python tests, 1e-12 of the largest
+value.

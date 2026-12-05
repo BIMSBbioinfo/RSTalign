@@ -10,6 +10,25 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// rasterize_cells
+NumericVector rasterize_cells(NumericVector x, NumericVector y, NumericVector w, NumericVector X, NumericVector Y, double dx, NumericVector blur, bool windowing, bool wavelet);
+RcppExport SEXP _RSTalign_rasterize_cells(SEXP xSEXP, SEXP ySEXP, SEXP wSEXP, SEXP XSEXP, SEXP YSEXP, SEXP dxSEXP, SEXP blurSEXP, SEXP windowingSEXP, SEXP waveletSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type x(xSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type w(wSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type X(XSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< double >::type dx(dxSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type blur(blurSEXP);
+    Rcpp::traits::input_parameter< bool >::type windowing(windowingSEXP);
+    Rcpp::traits::input_parameter< bool >::type wavelet(waveletSEXP);
+    rcpp_result_gen = Rcpp::wrap(rasterize_cells(x, y, w, X, Y, dx, blur, windowing, wavelet));
+    return rcpp_result_gen;
+END_RCPP
+}
 // engine_new
 SEXP engine_new(int D, List args, int num_threads);
 RcppExport SEXP _RSTalign_engine_new(SEXP DSEXP, SEXP argsSEXP, SEXP num_threadsSEXP) {
@@ -56,6 +75,7 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_RSTalign_rasterize_cells", (DL_FUNC) &_RSTalign_rasterize_cells, 9},
     {"_RSTalign_engine_new", (DL_FUNC) &_RSTalign_engine_new, 3},
     {"_RSTalign_engine_run", (DL_FUNC) &_RSTalign_engine_run, 2},
     {"_RSTalign_engine_state", (DL_FUNC) &_RSTalign_engine_state, 1},
