@@ -38,5 +38,11 @@ tests (`tests/testthat/test-lddmm.R` compares against the original engine's numb
 
 ## Licenses
 
-STalign is licensed GPL-3, as is RSTalign. pocketfft keeps its own license, in
-`stalign/third_party/pocketfft/LICENSE.md`.
+STalign is licensed GPL-3 (its `LICENSE` file is the GNU GPL, version 3, and nothing else in the
+repository states a version, so treat it as GPL-3.0 and not "or later"). RSTalign is GPL-3 as well,
+as the package is a derivative of STalign.
+
+pocketfft, in `stalign/third_party/pocketfft/`, keeps its own license (BSD-3-Clause, in that
+folder's `LICENSE.md`), and its copyright holders are named there. The top-level `LICENSE` of the
+repository is the GPL-3 text, and `inst/COPYRIGHTS` carries the notices of all parts, including the
+text of pocketfft's license, in the installed package.

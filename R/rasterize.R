@@ -1,3 +1,7 @@
+# Part of RSTalign, released under the GNU GPL, version 3 (see LICENSE). Derived from STalign
+# (https://github.com/JEFworks-Lab/STalign, GPL-3, commit 8a84bf1): STalign/_raster.py.
+# See inst/COPYRIGHTS for the notices of the code this package contains.
+
 #' Rasterize a point cloud into a density image
 #'
 #' Turns the positions of cells (or spots, or transcripts) into the image that [lddmm()] needs.

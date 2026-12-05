@@ -1,3 +1,8 @@
+# Part of RSTalign, released under the GNU GPL, version 3 (see LICENSE). Derived from STalign
+# (https://github.com/JEFworks-Lab/STalign, GPL-3, commit 8a84bf1): the velocity grid and the
+# smoothing kernel follow STalign/_lddmm_common.py.
+# See inst/COPYRIGHTS for the notices of the code this package contains.
+
 #' @useDynLib RSTalign, .registration = TRUE
 #' @importFrom Rcpp evalCpp
 NULL

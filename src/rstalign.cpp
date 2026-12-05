@@ -1,3 +1,7 @@
+// Part of RSTalign, released under the GNU GPL, version 3 (see LICENSE). Derived from STalign
+// (https://github.com/JEFworks-Lab/STalign, GPL-3, commit 8a84bf1): STalign/_cpp/module.cpp.
+// See inst/COPYRIGHTS for the notices of the code this package contains.
+
 // Rcpp bindings of the STalign C++ LDDMM engine (engine.hpp, fft.hpp, pool.hpp and pocketfft are
 // the unmodified sources of the Python package).  This file is the R counterpart of
 // STalign/_cpp/module.cpp.

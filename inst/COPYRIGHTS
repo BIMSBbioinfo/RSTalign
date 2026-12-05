@@ -1,0 +1,88 @@
+Copyright and license notices of RSTalign
+=========================================
+
+RSTalign is free software, released under the GNU General Public License, version 3 (GPL-3): see
+https://www.gnu.org/licenses/gpl-3.0.html, or the file LICENSE in the source repository. It comes
+with no warranty. It contains code from other projects, listed here with their licenses.
+
+
+1. STalign (GPL-3)
+------------------
+
+Source:  https://github.com/JEFworks-Lab/STalign
+Commit:  8a84bf1facc5173f7155400867a09c302125904e
+License: GPL-3 (the repository's LICENSE file is the GNU GPL, version 3)
+
+* The C++ LDDMM engine, src/stalign/engine.hpp, fft.hpp and pool.hpp, is copied unmodified from
+  STalign/_cpp/ of that commit.
+* These files are derived from STalign, and are released under the same license:
+    src/rstalign.cpp      from STalign/_cpp/module.cpp (the binding of the engine)
+    src/rasterize.cpp     from STalign/_raster.py (rasterize)
+    R/rasterize.R         from STalign/_raster.py (rasterize)
+    R/lddmm.R             the velocity grid and the smoothing kernel, from STalign/_lddmm_common.py
+  The R and C++ code was written for this package, following the Python code.
+* More about the copy, and how to check or update it: src/README.md in the source repository.
+
+
+2. pocketfft (BSD-3-Clause)
+---------------------------
+
+Source:  https://github.com/mreineck/pocketfft (branch cpp, commit c90e55b3), by way of STalign
+Files:   src/stalign/third_party/pocketfft/ (header-only, compiled into the package)
+License: BSD 3-Clause; the full text, as in LICENSE.md of that folder, follows. It must accompany
+         binary distributions, which is why it is repeated here (src/ is not installed).
+
+-----8<----- pocketfft LICENSE.md -----8<-----
+Copyright (C) 2010-2024 Max-Planck-Society
+Copyright (C) 2019-2020 Peter Bell
+
+For the odd-sized DCT-IV transforms:
+  Copyright (C) 2003, 2007-14 Matteo Frigo
+  Copyright (C) 2003, 2007-14 Massachusetts Institute of Technology
+
+For the prev_good_size search:
+  Copyright (C) 2024 Tan Ping Liang, Peter Bell
+
+For the safeguards against integer overflow in good_size search:
+  Copyright (C) 2024 Cris Luengo
+
+Authors: Martin Reinecke, Peter Bell
+
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright notice, this
+  list of conditions and the following disclaimer in the documentation and/or
+  other materials provided with the distribution.
+* Neither the name of the copyright holder nor the names of its contributors may
+  be used to endorse or promote products derived from this software without
+  specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+-----8<----- end of pocketfft LICENSE.md -----8<-----
+
+
+3. Example data (not covered by the GPL)
+----------------------------------------
+
+inst/extdata/ holds the cell positions of two sections (Slice 2, replicates 2 and 3) of the
+"Vizgen MERFISH Mouse Brain Receptor Map" data release. They are the tables that the STalign
+tutorial uses (docs/merfish_data/ of the STalign repository; identical once decompressed).
+
+These tables are not RSTalign's work and are not released under the GPL. They are distributed by
+Vizgen under its own terms, on https://info.vizgen.com/mouse-brain-data, which asks that the data be
+cited as "Vizgen Data Release V1.0". Read those terms before you use or redistribute the data.

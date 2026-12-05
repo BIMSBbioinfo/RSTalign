@@ -131,3 +131,31 @@ relative difference of at most 5.2e-15 (largest value). `tests/testthat/test-ras
 regression against Python's numbers (`tests/testthat/fixtures/rasterize-reference.rds`, rebuilt with
 `data-raw/make_rasterize_reference.R`) with the criterion of the Python tests, 1e-12 of the largest
 value.
+
+## License
+
+RSTalign is released under the **GNU General Public License, version 3** (the file `LICENSE`;
+`License: GPL-3` in `DESCRIPTION`). It could not be released under a more permissive license: it
+contains the C++ engine of [STalign](https://github.com/JEFworks-Lab/STalign), which is GPL-3, and
+ports of its Python code.
+
+In short (a summary, not legal advice; the license text is what counts):
+
+* You may use RSTalign for any purpose, including research and commercial work, and change it.
+  Using it in your own analysis, without passing it on, carries no obligations.
+* If you distribute RSTalign, a modified version of it, or something that includes or is derived
+  from it, it must be under GPL-3 as well, with its source code, its copyright and license notices,
+  and a note of your changes.
+
+Two parts are not under the GPL:
+
+* **pocketfft**, the FFT library the engine includes, is BSD-3-Clause (its notice must accompany
+  binary distributions, so it is repeated in `inst/COPYRIGHTS`).
+* **The example data** in `inst/extdata` (two MERFISH sections from Vizgen's Mouse Brain Receptor
+  Map) belong to Vizgen and are used under Vizgen's own terms; see
+  <https://info.vizgen.com/mouse-brain-data>, which asks that the data be cited as "Vizgen Data
+  Release V1.0".
+
+`inst/COPYRIGHTS` lists the origin and license of every part, and [`src/README.md`](src/README.md)
+the commit of STalign that the engine was copied from. If you use STalign in your work, see the
+publication linked in its README.
