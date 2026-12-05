@@ -1,6 +1,5 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
-^data-raw$
 ^\.Rhistory$
 \.DS_Store$
 ^src/.*\.(o|so|dll)$

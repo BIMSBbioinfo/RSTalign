@@ -2,7 +2,7 @@
 
 Runs STalign's rasterize (STalign/_raster.py, imported by path so that torch is not needed) on a few
 small point clouds and writes inputs and outputs as raw little-endian float64 files plus a manifest.
-data-raw/make_rasterize_reference.R calls this and packs the result into
+inst/scripts/make_rasterize_reference.R calls this and packs the result into
 tests/testthat/fixtures/rasterize-reference.rds.
 
 Usage: python3 make_rasterize_reference.py <path to STalign/_raster.py> <output directory>

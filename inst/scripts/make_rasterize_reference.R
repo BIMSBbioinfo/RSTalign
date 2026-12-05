@@ -1,12 +1,12 @@
 # Builds tests/testthat/fixtures/rasterize-reference.rds: the output of the Python package's
 # rasterize (the reference) on a few small point clouds.
-# Run from the package root:  source("data-raw/make_rasterize_reference.R")
+# Run from the package root:  source("inst/scripts/make_rasterize_reference.R")
 # Needs python3 with numpy and jsonlite; STALIGN_RASTER can point at STalign/_raster.py.
 
 raster_py <- Sys.getenv("STALIGN_RASTER", file.path("..", "STalign", "STalign", "_raster.py"))
 stopifnot(file.exists(raster_py))
 tmp <- tempfile("rasterize-ref"); dir.create(tmp)
-status <- system2("python3", c(shQuote("data-raw/make_rasterize_reference.py"), shQuote(raster_py), shQuote(tmp)))
+status <- system2("python3", c(shQuote("inst/scripts/make_rasterize_reference.py"), shQuote(raster_py), shQuote(tmp)))
 stopifnot(status == 0)
 
 read_bin <- function(file) {
