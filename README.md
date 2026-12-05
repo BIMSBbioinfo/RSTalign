@@ -41,3 +41,15 @@ library(RSTalign)
 M0 <- landmark_affine(source_cells, target_cells)    # click >= 3 pairs, check the overlay, Done
 source_start <- apply_affine(source_cells, M0)       # then rasterize source_start as above
 ```
+
+## Credit, license and citation
+
+RSTalign is an independent R port of the C++ engine of [STalign](https://github.com/JEFworks-Lab/STalign)
+(Clifton et al., 2023); it is not an official STalign release. The engine was written by Kamil
+Slowikowski, and STalign is copyright of the JEFworks Lab. RSTalign is released under the GPL-3, like
+STalign, and the notices of all the code it contains are in [`inst/COPYRIGHTS`](inst/COPYRIGHTS). If you
+use it, please cite the STalign paper (`citation("RSTalign")`):
+
+> Clifton K, Anant M, Aihara G, Atta L, Aimiuwu OK, Kebschull JM, Miller MI, Tward D, Fan J (2023).
+> STalign: Alignment of spatial transcriptomics data using diffeomorphic metric mapping.
+> *Nature Communications* 14, 8123. <https://doi.org/10.1038/s41467-023-43915-7>

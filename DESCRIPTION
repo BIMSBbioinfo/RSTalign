@@ -3,8 +3,15 @@ Type: Package
 Title: Minimal R Interface to the STalign C++ LDDMM Engine
 Version: 0.1.0
 Authors@R: c(
-    person("STalign authors", role = c("aut", "cph"),
-           comment = "STalign and its C++ LDDMM engine, https://github.com/JEFworks-Lab/STalign"),
+    person("Kamil", "Slowikowski", role = "ctb",
+           comment = "Author of the STalign C++ LDDMM engine, src/stalign/"),
+    person("Jean", "Fan", role = "ctb",
+           comment = "STalign, https://github.com/JEFworks-Lab/STalign"),
+    person("Manjari", "Anant", role = "ctb", comment = "STalign"),
+    person("Kalen", "Clifton", role = "ctb", comment = "STalign"),
+    person("Daniel", "Tward", role = "ctb", comment = "STalign"),
+    person("JEFworks Lab", role = "cph",
+           comment = "STalign and its C++ LDDMM engine, as stated in the copyright line of the STalign repository; see inst/COPYRIGHTS"),
     person("Max-Planck-Society", role = "cph",
            comment = "pocketfft, src/stalign/third_party/pocketfft, BSD-3-Clause; see inst/COPYRIGHTS"),
     person("Package", "Maintainer", email = "maintainer@example.com", role = "cre"))
