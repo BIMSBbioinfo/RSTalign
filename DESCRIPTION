@@ -1,18 +1,20 @@
 Package: RSTalign
 Type: Package
 Title: Minimal R Interface to the STalign C++ LDDMM Engine
-Version: 0.0.1
+Version: 0.1.0
 Authors@R: c(
-    person("STalign authors", role = c("aut", "cph"),
-           comment = "STalign and its C++ LDDMM engine, https://github.com/JEFworks-Lab/STalign"),
-    person("Max-Planck-Society", role = "cph",
-           comment = "pocketfft, src/stalign/third_party/pocketfft, BSD-3-Clause; see inst/COPYRIGHTS"),
-    person("Package", "Maintainer", email = "maintainer@example.com", role = "cre"))
+    person("Artür", "Manukyan", 
+		       role=c("aut", "cre"),
+	         email="artur-man@hotmail.com", 
+	         comment=c(ORCID="0000-0002-0441-9517")),
+    person("JEFworks Lab", role = "cph",
+           comment = "STalign and its C++ LDDMM engine, as stated in the copyright line of the STalign repository; see inst/COPYRIGHTS")
+    )
 Description: Runs the CPU C++ engine of the 'STalign' Python package (LDDMM for 2D images,
     and a 3D volume to 2D slice) from R through 'Rcpp'. Only the engine, the little
     set-up it needs (velocity grid and smoothing kernel) and the rasterization of a point
-    cloud into an image are included; there are no pre-fit, data-driven defaults, plotting
-    or point-transformation helpers.
+    cloud into an image are included. A Shiny app allows selecting landmark points for the 
+    priori affine transformation before the LDDMM run.
 License: GPL-3
 Copyright: inst/COPYRIGHTS
 Encoding: UTF-8

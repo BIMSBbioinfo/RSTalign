@@ -1,0 +1,21 @@
+bibentry(
+  bibtype = "Article",
+  header = "RSTalign runs the C++ engine of STalign. If you use it, please cite the STalign paper:",
+  title = "STalign: Alignment of spatial transcriptomics data using diffeomorphic metric mapping",
+  author = c(
+    person("Kalen", "Clifton"),
+    person("Manjari", "Anant"),
+    person("Gohta", "Aihara"),
+    person("Lyla", "Atta"),
+    person("Osagie K", "Aimiuwu"),
+    person("Justus M", "Kebschull"),
+    person("Michael I", "Miller"),
+    person("Daniel", "Tward"),
+    person("Jean", "Fan")
+  ),
+  journal = "Nature Communications",
+  year = "2023",
+  volume = "14",
+  pages = "8123",
+  doi = "10.1038/s41467-023-43915-7"
+)

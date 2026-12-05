@@ -18,6 +18,10 @@ brain from matched positions, measured by MERFISH. It follows the STalign tutori
 source by hand into roughly the same pose, turn both sets of cells into density images, and let
 `lddmm()` find the remaining affine part and the nonlinear deformation.
 
+The alignment engine is the one of [STalign](https://github.com/JEFworks-Lab/STalign) (Clifton
+et al., 2023, *Nature Communications*, doi:10.1038/s41467-023-43915-7), which RSTalign makes
+available from R. If you use it, please cite that paper (`citation("RSTalign")`).
+
 ## The data
 
 The two tables are in the package's `inst/extdata` folder. Each has one row per cell, with its
