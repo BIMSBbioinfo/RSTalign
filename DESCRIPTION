@@ -1,7 +1,7 @@
 Package: RSTalign
 Type: Package
 Title: Minimal R Interface to the STalign C++ LDDMM Engine
-Version: 0.0.1
+Version: 0.1.0
 Authors@R: c(
     person("STalign authors", role = c("aut", "cph"),
            comment = "STalign and its C++ LDDMM engine, https://github.com/JEFworks-Lab/STalign"),
