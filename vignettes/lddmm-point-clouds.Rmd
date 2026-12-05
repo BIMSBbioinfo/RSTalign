@@ -1,0 +1,227 @@
+---
+title: "Aligning two point clouds with RSTalign"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Aligning two point clouds with RSTalign}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.align = "center", dpi = 110)
+```
+
+`lddmm()` aligns two **images**, not two point clouds. To align point data (cells, spots,
+transcripts) you first turn each cloud into a density image, align the images, and then look at the
+result. This vignette does that on two toy point clouds shipped with the package.
+
+## The data
+
+`pc_source` and `pc_target` are data frames with the position of each cell in micrometers. They are
+two independent random draws of the same simulated "tissue section", so they hold *different*
+cells, as two adjacent sections would. The target was then moved by a known deformation (a 15
+degree rotation, a 5% enlargement, a shift of (+500, -300) µm and a smooth nonlinear warp of up to
+about 200 µm), which gives us something to check the alignment against.
+
+```{r data}
+library(RSTalign)
+data(pc_source, pc_target)
+str(pc_source)
+str(pc_target)
+```
+
+```{r raw-points, fig.width = 9, fig.height = 3.3}
+xlim <- range(pc_source$x, pc_target$x)
+ylim <- range(pc_source$y, pc_target$y)
+red   <- rgb(0.85, 0.10, 0.45, 0.35)
+green <- rgb(0.10, 0.65, 0.25, 0.35)
+
+draw_points <- function(d, col, main) {
+  plot(d$x, d$y, pch = 16, cex = 0.25, col = col, asp = 1, xlim = xlim, ylim = ylim,
+       xlab = "x (µm)", ylab = "y (µm)", main = main)
+}
+par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
+draw_points(pc_source, red, "Source")
+draw_points(pc_target, green, "Target")
+draw_points(pc_source, red, "Both, before alignment")
+points(pc_target$x, pc_target$y, pch = 16, cex = 0.25, col = green)
+```
+
+## From points to images
+
+The engine wants a raster: `I` is an array with the **channels first**, `c(C, n1, n2)`, and `xI`
+is a list with the coordinate (in µm) of every pixel along each axis. The first axis is the *row*
+axis, which here is `y`, and the second is the *column* axis, `x`. The helper below counts the
+points in each pixel and blurs the counts with a Gaussian, which is a density image. (This helper
+is only for the vignette. RSTalign does not include one.)
+
+```{r rasterize}
+# Gaussian-blurred counts of points on the grid (yg = rows, xg = columns); returns a
+# length(yg) x length(xg) matrix scaled to a maximum of 1.
+rasterize_points <- function(x, y, xg, yg, sigma) {
+  dx <- xg[2] - xg[1]; dy <- yg[2] - yg[1]
+  ix <- findInterval(x, c(xg - dx / 2, xg[length(xg)] + dx / 2))
+  iy <- findInterval(y, c(yg - dy / 2, yg[length(yg)] + dy / 2))
+  ok <- ix >= 1 & ix <= length(xg) & iy >= 1 & iy <= length(yg)
+  counts <- matrix(tabulate(iy[ok] + (ix[ok] - 1) * length(yg), length(xg) * length(yg)),
+                   length(yg), length(xg))
+  blur <- function(g) exp(-outer(g, g, "-")^2 / (2 * sigma^2)) / (sqrt(2 * pi) * sigma / (g[2] - g[1]))
+  img <- blur(yg) %*% counts %*% blur(xg)
+  img / max(img)
+}
+
+pixel <- 50  # µm
+grid_for <- function(v) seq(floor(min(v) / pixel) * pixel - 100, ceiling(max(v) / pixel) * pixel + 100,
+                            by = pixel)
+xg <- grid_for(c(pc_source$x, pc_target$x))
+yg <- grid_for(c(pc_source$y, pc_target$y))
+
+I <- rasterize_points(pc_source$x, pc_source$y, xg, yg, sigma = 100)
+J <- rasterize_points(pc_target$x, pc_target$y, xg, yg, sigma = 100)
+dim(I)
+```
+
+Here both images share one grid (`r nrow(I)` rows by `r ncol(I)` columns), which makes the
+before/after comparison easy. They do not have to: `xI` and `xJ` can differ in extent and spacing.
+
+```{r images, fig.width = 8, fig.height = 3.6}
+pal <- colorRampPalette(c("white", "navy"))(64)
+show_image <- function(M, main) {
+  image(xg, yg, t(M), col = pal, asp = 1, xlab = "x (µm)", ylab = "y (µm)", main = main)
+}
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+show_image(I, "Source image I")
+show_image(J, "Target image J")
+```
+
+## Aligning
+
+With the images in hand, the call is short. Note the argument order: `xI` is a list of the *row*
+coordinates first, then the *column* coordinates.
+
+The step sizes `epL`, `epT` and `epV` are plain gradient-descent steps on an energy that is not
+normalised, so they depend on the pixel size and intensity scale of your data. The package defaults
+are STalign's fixed values for a different scale: on this data the translation moves by less than
+1 µm in 300 iterations. The values below were chosen by trying a few, and `niter` is generous. With
+`diffeo_start = 100` the first 100 iterations fit only the affine part, which gets the 15 degree
+rotation roughly right before the diffeomorphism turns on.
+
+```{r fit}
+res <- lddmm(
+  xI = list(yg, xg), I = I,       # source: rows = y, columns = x
+  xJ = list(yg, xg), J = J,       # target
+  niter = 500, diffeo_start = 100,
+  a = 300,                        # smoothness scale of the deformation (µm)
+  epL = 2e-5, epT = 200, epV = 2e4,
+  num_threads = 2
+)
+names(res)
+```
+
+The deformed source `AI` lives on the target grid, channels first, so `res$AI[1, , ]` is the
+matrix to compare with `J`.
+
+## Before and after
+
+The top row overlays the two images: the source is shown in magenta and the target in green, so
+pixels where they agree turn white. The bottom row shows the same result in terms of the original
+points: the target's cells (green dots) over the source image, before and after.
+
+```{r before-after, fig.width = 8, fig.height = 7.3}
+scale01 <- function(M) pmin(M / quantile(M, 0.99), 1)
+
+# source image in magenta (and target in green) on black; optionally the target cells on top
+plot_overlay <- function(src, tgt = NULL, main, cells = NULL) {
+  dx <- xg[2] - xg[1]; dy <- yg[2] - yg[1]
+  plot(NA, xlim = range(xg) + c(-dx, dx) / 2, ylim = range(yg) + c(-dy, dy) / 2, asp = 1,
+       xlab = "x (µm)", ylab = "y (µm)", main = main)
+  s <- scale01(src)
+  g <- if (is.null(tgt)) 0 * s else scale01(tgt)
+  cols <- matrix(rgb(s, g, s), nrow(s))
+  # rasterImage draws row 1 at the top, our row 1 is the smallest y: flip
+  rasterImage(as.raster(cols[nrow(cols):1, ]), min(xg) - dx / 2, min(yg) - dy / 2,
+              max(xg) + dx / 2, max(yg) + dy / 2, interpolate = FALSE)
+  if (!is.null(cells)) points(cells$x, cells$y, pch = 16, cex = 0.2, col = rgb(0.2, 1, 0.4, 0.45))
+}
+
+AI <- res$AI[1, , ]
+par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
+plot_overlay(I,  J, "Before: source (magenta) + target (green)")
+plot_overlay(AI, J, "After: deformed source + target")
+plot_overlay(I,  NULL, "Before: target cells on the source", cells = pc_target)
+plot_overlay(AI, NULL, "After: target cells on the deformed source", cells = pc_target)
+```
+
+In numbers, the root-mean-square difference between the two images falls from
+
+```{r rmse}
+rmse <- function(a, b) sqrt(mean((a - b)^2))
+c(before = rmse(I, J), after = rmse(AI, J))
+```
+
+This will not reach zero even for a perfect alignment: the two clouds are different random samples,
+so their density images differ by sampling noise. For these data that floor is about 0.02 (found by
+repeatedly drawing pairs of sections from the generator in `data-raw/make_data.R`), so the fit
+is essentially at the limit.
+
+## Did it find the true deformation?
+
+`res$A` maps source coordinates to target coordinates, in **(row, column) = (y, x)** order. We know
+how the target was made (the formula is in `?pc_target`), so we can check it. The affine matrix we
+wrote down when making the data is *not* the right reference, because the smooth warp has a steep
+slope and so contributes a linear part of its own. The fair reference is the best straight-line
+(affine) approximation of the whole true map, found here by least squares over the tissue pixels
+of the source.
+
+```{r truth}
+# the deformation that produced pc_target (see ?pc_target); p has columns (x, y)
+angle <- 15 * pi / 180
+R_xy <- 1.05 * matrix(c(cos(angle), sin(angle), -sin(angle), cos(angle)), 2)
+true_map <- function(p) {
+  q <- t(R_xy %*% t(p)) + rep(c(500, -300), each = nrow(p))
+  cbind(x = q[, 1] + 200 * sin(2 * pi * q[, 2] / 4500 + 0.5),
+        y = q[, 2] + 150 * sin(2 * pi * q[, 1] / 5500))
+}
+
+# source tissue pixels, their true positions in the target, both in (y, x) order
+px <- which(I > 0.03, arr.ind = TRUE)
+from <- cbind(y = yg[px[, 1]], x = xg[px[, 2]])
+to <- true_map(from[, c("x", "y")])[, c("y", "x")]
+
+# least-squares affine: to ~ from %*% t(L) + T
+B <- solve(crossprod(cbind(from, 1)), crossprod(cbind(from, 1), to))
+A_best <- rbind(cbind(t(B[1:2, ]), B[3, ]), c(0, 0, 1))
+
+round(A_best, 3)  # best affine approximation of the true map
+round(res$A, 3)   # fitted
+```
+
+The two agree to within about 0.07 in the linear part and about 20 µm in the shift. They are not
+identical, and they should not be: LDDMM splits the deformation between the affine matrix and the
+velocity field `v`, and the difference lives in `v`. The nonlinear part that an affine matrix
+cannot express is what lets the full fit end below an affine-only one.
+
+## Convergence
+
+`Esave` holds the energy at every iteration: the total `E`, the matching term `EM` and the
+regularisation term `ER`. A fit that has settled shows a flat tail. If it is still falling, raise
+`niter`. If it blows up to `Inf`, a step size is too large.
+
+```{r energy, fig.width = 5.5, fig.height = 3.6}
+energy <- res$Esave[, c("E", "EM", "ER")]
+energy[energy <= 0] <- NA  # ER is exactly 0 while only the affine part is fitted
+par(mar = c(4, 4, 1, 1))
+matplot(energy, type = "l", lty = 1, lwd = 2, log = "y",
+        col = c("black", "firebrick", "steelblue"), xlab = "iteration", ylab = "energy")
+abline(v = 100, lty = 3)
+legend("bottomright", c("E", "EM", "ER"), col = c("black", "firebrick", "steelblue"), lwd = 2,
+       bty = "n")
+```
+
+The dotted line marks `diffeo_start`, where the diffeomorphism turns on.
+
+## What is not covered
+
+RSTalign has no function that moves arbitrary points through the fitted map. `pointsIt` carries
+only the landmarks you pass as `pointsI` / `pointsJ`, and those also enter the energy. The figure
+above therefore moves the source *image* onto the target, not the individual cells.

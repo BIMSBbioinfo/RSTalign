@@ -1,4 +1,4 @@
 library(testthat)
-library(Rstalign)
+library(RSTalign)
 
-test_check("Rstalign")
+test_check("RSTalign")

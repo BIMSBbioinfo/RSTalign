@@ -12,7 +12,7 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 
 // engine_new
 SEXP engine_new(int D, List args, int num_threads);
-RcppExport SEXP _Rstalign_engine_new(SEXP DSEXP, SEXP argsSEXP, SEXP num_threadsSEXP) {
+RcppExport SEXP _RSTalign_engine_new(SEXP DSEXP, SEXP argsSEXP, SEXP num_threadsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -25,7 +25,7 @@ END_RCPP
 }
 // engine_run
 void engine_run(SEXP ptr, int n);
-RcppExport SEXP _Rstalign_engine_run(SEXP ptrSEXP, SEXP nSEXP) {
+RcppExport SEXP _RSTalign_engine_run(SEXP ptrSEXP, SEXP nSEXP) {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< SEXP >::type ptr(ptrSEXP);
@@ -36,7 +36,7 @@ END_RCPP
 }
 // engine_state
 List engine_state(SEXP ptr);
-RcppExport SEXP _Rstalign_engine_state(SEXP ptrSEXP) {
+RcppExport SEXP _RSTalign_engine_state(SEXP ptrSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -47,7 +47,7 @@ END_RCPP
 }
 // pool_shutdown
 void pool_shutdown();
-RcppExport SEXP _Rstalign_pool_shutdown() {
+RcppExport SEXP _RSTalign_pool_shutdown() {
 BEGIN_RCPP
     Rcpp::RNGScope rcpp_rngScope_gen;
     pool_shutdown();
@@ -56,14 +56,14 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_Rstalign_engine_new", (DL_FUNC) &_Rstalign_engine_new, 3},
-    {"_Rstalign_engine_run", (DL_FUNC) &_Rstalign_engine_run, 2},
-    {"_Rstalign_engine_state", (DL_FUNC) &_Rstalign_engine_state, 1},
-    {"_Rstalign_pool_shutdown", (DL_FUNC) &_Rstalign_pool_shutdown, 0},
+    {"_RSTalign_engine_new", (DL_FUNC) &_RSTalign_engine_new, 3},
+    {"_RSTalign_engine_run", (DL_FUNC) &_RSTalign_engine_run, 2},
+    {"_RSTalign_engine_state", (DL_FUNC) &_RSTalign_engine_state, 1},
+    {"_RSTalign_pool_shutdown", (DL_FUNC) &_RSTalign_pool_shutdown, 0},
     {NULL, NULL, 0}
 };
 
-RcppExport void R_init_Rstalign(DllInfo *dll) {
+RcppExport void R_init_RSTalign(DllInfo *dll) {
     R_registerRoutines(dll, NULL, CallEntries, NULL, NULL);
     R_useDynamicSymbols(dll, FALSE);
 }

@@ -2,18 +2,18 @@
 # Generator token: 10BE3573-1514-4C36-9D1C-5A225CD40393
 
 .engine_new <- function(D, args, num_threads) {
-    .Call(`_Rstalign_engine_new`, D, args, num_threads)
+    .Call(`_RSTalign_engine_new`, D, args, num_threads)
 }
 
 .engine_run <- function(ptr, n) {
-    invisible(.Call(`_Rstalign_engine_run`, ptr, n))
+    invisible(.Call(`_RSTalign_engine_run`, ptr, n))
 }
 
 .engine_state <- function(ptr) {
-    .Call(`_Rstalign_engine_state`, ptr)
+    .Call(`_RSTalign_engine_state`, ptr)
 }
 
 .pool_shutdown <- function() {
-    invisible(.Call(`_Rstalign_pool_shutdown`))
+    invisible(.Call(`_RSTalign_pool_shutdown`))
 }
 

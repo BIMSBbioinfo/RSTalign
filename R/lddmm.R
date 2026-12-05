@@ -1,10 +1,10 @@
-#' @useDynLib Rstalign, .registration = TRUE
+#' @useDynLib RSTalign, .registration = TRUE
 #' @importFrom Rcpp evalCpp
 NULL
 
 .onUnload <- function(libpath) {
   .pool_shutdown()  # no worker thread may outlive the shared library
-  library.dynam.unload("Rstalign", libpath)
+  library.dynam.unload("RSTalign", libpath)
 }
 
 # ---- set-up of the engine (ports of velocity_grid and kernels in STalign/_lddmm_common.py) ------

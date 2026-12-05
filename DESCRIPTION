@@ -12,9 +12,12 @@ Description: Runs the CPU C++ engine of the 'STalign' Python package (LDDMM for 
     pre-fit, data-driven defaults, plotting or point-transformation helpers.
 License: GPL-3
 Encoding: UTF-8
+Depends: R (>= 3.5.0)
 Imports: Rcpp
 LinkingTo: Rcpp
-Suggests: testthat (>= 3.0.0)
+Suggests: knitr, rmarkdown, testthat (>= 3.0.0)
+VignetteBuilder: knitr
+LazyData: true
 SystemRequirements: C++17
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
