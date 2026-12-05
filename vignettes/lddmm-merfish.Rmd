@@ -31,8 +31,8 @@ read_cells <- function(file) {
   d <- read.csv(system.file("extdata", file, package = "RSTalign"))
   data.frame(x = d$center_x, y = d$center_y)
 }
-source_cells <- read_cells("datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate3_cell_metadata_S2R3.csv")
-target_cells <- read_cells("datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate2_cell_metadata_S2R2.csv")
+source_cells <- read_cells("datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate3_cell_metadata_S2R3.csv.gz")
+target_cells <- read_cells("datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate2_cell_metadata_S2R2.csv.gz")
 
 # replicate 3 is the source, replicate 2 the target
 c(source = nrow(source_cells), target = nrow(target_cells))
@@ -66,28 +66,81 @@ the nonlinear part of `lddmm()` is needed.
 `lddmm()` refines an alignment by gradient descent, so it needs to start from roughly the right
 pose. RSTalign has no automatic pre-fit, so we do this step by hand, as the STalign tutorial does:
 rotate the source clockwise about its center, then move its center onto the center of the target.
+
+### The start pose as a 2 x 3 matrix
+
+A rotation plus a shift is an affine map, and the natural way to write one down is a `2 x 3` matrix
+`M = [L | t]`, which takes a position `(x, y)` to `L %*% c(x, y) + t`. That is what `apply_affine()`
+takes, and what `affine_from_landmarks()` and the app described below return. Here `L` is the
+clockwise rotation, and `t` is chosen so that the centroid of the source lands on the centroid of the
+target:
+
+```{r affine}
+# the 2 x 3 matrix that rotates clockwise by `degrees` about the centroid of `from` and moves that
+# centroid onto the centroid of `to`:  L = rotation,  t = centroid(to) - L %*% centroid(from)
+rotation_affine <- function(degrees, from, to) {
+  th <- -degrees * pi / 180
+  L <- matrix(c(cos(th), sin(th), -sin(th), cos(th)), 2)
+  unname(cbind(L, colMeans(to) - as.vector(L %*% colMeans(from))))
+}
+
+M0 <- rotation_affine(45, source_cells, target_cells)
+round(M0, 3)
+```
+
+The first two columns are the rotation (cosine 0.707 on the diagonal), the last is the shift in
+micrometers. The matrix is applied to the cells with `apply_affine()`, which keeps any other columns
+of a data frame and returns the moved `x` and `y`:
+
+```{r apply}
+source_start <- apply_affine(source_cells, M0)
+rbind(source = colMeans(source_start), target = colMeans(target_cells))  # same centroid now
+```
+
 The angle is found by eye. Three candidates are shown below, and 45 degrees, the tutorial's choice,
 looks best of the three: it leaves the least tissue of the source sticking out.
 
 ```{r rotate, fig.width = 9, fig.height = 3.6}
-# rotate the cells clockwise by `degrees` and move their centroid onto that of `to`
-rotate_onto <- function(cells, degrees, to) {
-  th <- -degrees * pi / 180
-  L <- matrix(c(cos(th), sin(th), -sin(th), cos(th)), 2)   # acts on (x, y)
-  p <- t(L %*% t(as.matrix(cells)))
-  shift <- colMeans(to) - as.vector(L %*% colMeans(cells))
-  data.frame(x = p[, 1] + shift[1], y = p[, 2] + shift[2])
-}
-
 par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
 for (degrees in c(35, 45, 55)) {
-  overlay_points(rotate_onto(source_cells, degrees, target_cells), target_cells,
-                 paste("Rotated by", degrees, "degrees"))
+  overlay_points(apply_affine(source_cells, rotation_affine(degrees, source_cells, target_cells)),
+                 target_cells, paste("Rotated by", degrees, "degrees"))
 }
 ```
 
-```{r initial}
-source_start <- rotate_onto(source_cells, 45, target_cells)
+This `M0` is **not** the matrix `res$A` that `lddmm()` returns later. `M0` is `2 x 3`, acts on cells
+in `(x, y)` order and is applied before the images are made. `res$A` is `3 x 3`, acts on the image
+coordinates in `(row, column) = (y, x)` order and is what remains to be found after `M0`.
+
+## Choosing the start pose by landmarks
+
+Trying angles by eye, as above, only gets you so far. It is often easier to point at a few
+structures that are in both sections. `landmark_affine()` opens a small Shiny app for that (it needs
+the `shiny` package, which is only suggested). It rasterizes the two sets of cells with `rasterize()`
+(at a coarser default pixel size than below, which `dx` changes) and shows the two images side by
+side. You click a structure on the source, then the same structure on the target, and repeat.
+From the third pair on, the app fits the affine map through the pairs by least squares and shows the
+moved source over the target in a third panel (white where they agree), together with the matrix and
+the error left at each landmark. When the overlay looks right, press **Done**.
+
+```{r landmark-app, eval = FALSE}
+# opens the app in your browser; returns the 2 x 3 matrix when you press Done
+M0 <- landmark_affine(source_cells, target_cells)
+
+# used exactly like the hand-made matrix above
+source_start <- apply_affine(source_cells, M0)
+```
+
+The matrix is also printed to the console as code that you can paste into a script, so the
+alignment can be repeated without opening the app. Use at least 3 pairs that do not lie on a line;
+more pairs average out the error of each click, which is about one screen pixel (a few tens of
+micrometers at the default pixel size). `affine_from_landmarks()` does the same fit from landmark
+coordinates that you already have, for example from another tool:
+
+```{r landmarks}
+# three cells of the source and where M0 puts them: the matrix is recovered from the pairs
+pick <- c(1000, 5000, 9000)
+all.equal(affine_from_landmarks(source_cells[pick, ], source_start[pick, ]), M0)
 ```
 
 ## From cells to images

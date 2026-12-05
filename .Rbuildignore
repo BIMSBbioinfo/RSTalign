@@ -4,3 +4,4 @@
 ^\.Rhistory$
 \.DS_Store$
 ^src/.*\.(o|so|dll)$
+^src/README\.md$

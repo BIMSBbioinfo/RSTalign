@@ -79,7 +79,7 @@ will want to divide it by its maximum (or similar), because the step sizes \code
 \examples{
 # cell positions (micrometers) of a MERFISH mouse-brain section shipped with the package
 file <- system.file("extdata", package = "RSTalign", mustWork = TRUE)
-cells <- read.csv(list.files(file, pattern = "S2R3[.]csv$", full.names = TRUE))
+cells <- read.csv(list.files(file, pattern = "S2R3[.]csv[.]gz$", full.names = TRUE))
 img <- rasterize(cells$center_x, cells$center_y, dx = 30, blur = 1.5)
 dim(img$M)                 # channels, rows (y), columns (x)
 image(img$x, img$y, t(img$M[1, , ]), asp = 1)

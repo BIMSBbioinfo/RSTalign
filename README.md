@@ -3,8 +3,10 @@
 A minimal R interface to the C++ LDDMM engine of the Python package
 [STalign](https://github.com/JEFworks-Lab/STalign) (CPU, float64), through Rcpp.
 
-* `src/stalign/` holds the engine sources, **byte-identical** to `STalign/STalign/_cpp/`
-  (`engine.hpp`, `fft.hpp`, `pool.hpp`, and pocketfft).
+* `src/stalign/` holds the engine sources, **vendored** (copied unmodified) from `STalign/_cpp/` of
+  the original repository: `engine.hpp`, `fft.hpp`, `pool.hpp`, and pocketfft. The source
+  repository, the exact commit ID, and how to check or update the copy are in
+  [`src/README.md`](src/README.md).
 * `src/rstalign.cpp` is the Rcpp counterpart of `_cpp/module.cpp` (a thin wrapper around
   `stalign::Engine<2>` / `<3>`).
 * `R/lddmm.R` is one function, `lddmm()`, plus the two bits of set-up the engine needs (the
@@ -13,6 +15,9 @@ A minimal R interface to the C++ LDDMM engine of the Python package
 * `R/rasterize.R` and `src/rasterize.cpp` are `rasterize()`, which turns a point cloud into the
   density image `lddmm()` needs: the C++ port of `STalign.rasterize` (`_raster.py`), without the
   figure it draws.
+* `R/affine.R` and `R/app.R` are the tools for the initial alignment: `affine_from_landmarks()`
+  and `apply_affine()` (`2 x 3` affine matrices), and `landmark_affine()`, a small Shiny app in
+  which you click matching landmarks on the two point clouds to get such a matrix.
 
 It runs both engines: 2D image to 2D image (`LDDMM`) and 3D volume to 2D slice
 (`LDDMM_3D_to_slice`), chosen by the number of axes of the source.
@@ -62,9 +67,23 @@ tgt <- rasterize(target_cells$x, target_cells$y, dx = 30, blur = 1.5)
 res <- lddmm(list(src$y, src$x), src$M, list(tgt$y, tgt$x), tgt$M, niter = 3000)
 ```
 
+`lddmm()` has no affine pre-fit, so the source has to start in roughly the pose of the target. A
+rotation and a shift, or any other affine map, is written as a `2 x 3` matrix `[L | t]` acting on
+`(x, y)`; `apply_affine()` applies it to the cells. To get the matrix by pointing at matching
+structures instead of guessing an angle, `landmark_affine()` opens an app (needs the `shiny` package)
+that rasterizes the two clouds, lets you click landmark pairs (source first, then target), and returns
+the least-squares matrix once you press Done:
+
+```r
+M0 <- landmark_affine(source_cells, target_cells)    # click >= 3 pairs, check the overlay, Done
+source_start <- apply_affine(source_cells, M0)       # then rasterize source_start as above
+```
+
+This `M0` is not the `3 x 3` `A` of `lddmm()`, which acts on `(row, column) = (y, x)`.
+
 The package ships two MERFISH sections of the adult mouse brain in `inst/extdata`.
-`vignette("lddmm-merfish")` aligns them, including the rough initial rotation, with before / after
-figures.
+`vignette("lddmm-merfish")` aligns them, including the rough initial rotation (as a `2 x 3` matrix)
+and how to get it from the app, with before / after figures.
 
 Conventions are those of the Python package: channels first (`I` is `c(C, n1, n2)`; a plain
 matrix is one channel), the first axis is the row axis, `xI` / `xJ` are lists of pixel
