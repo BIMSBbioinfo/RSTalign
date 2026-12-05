@@ -1,0 +1,4 @@
+# The engine is header-only C++17 plus std::thread (no OpenMP).
+CXX_STD = CXX17
+PKG_CXXFLAGS = -pthread
+PKG_LIBS = -pthread
