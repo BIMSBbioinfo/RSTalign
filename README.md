@@ -1,4 +1,14 @@
-# RSTalign
+## RSTalign
+
+RSTalign is an independent R port of the C++ engine of [STalign](https://github.com/JEFworks-Lab/STalign)
+(Clifton et al., 2023), and it is not an official STalign release. STalign is released under the GPL-3. 
+If you use STalign, please cite the paper (`citation("RSTalign")`):
+
+> Clifton K, Anant M, Aihara G, Atta L, Aimiuwu OK, Kebschull JM, Miller MI, Tward D, Fan J (2023).
+> STalign: Alignment of spatial transcriptomics data using diffeomorphic metric mapping.
+> *Nature Communications* 14, 8123. <https://doi.org/10.1038/s41467-023-43915-7>
+
+# Implementation
 
 A minimal R interface (using `Rcpp`) to the C++ LDDMM engine of the Python package
 [STalign](https://github.com/JEFworks-Lab/STalign) (CPU, float64), through Rcpp.
@@ -18,9 +28,9 @@ A minimal R interface (using `Rcpp`) to the C++ LDDMM engine of the Python packa
 It runs both engines: 2D image to 2D image (`LDDMM`) and 3D volume to 2D slice
 (`LDDMM_3D_to_slice`), chosen by the number of axes of the source.
 
-## Install
+## Installation
 
-Needs a C++17 compiler (Xcode command line tools on macOS) and Rcpp.
+RSTalign needs a C++17 compiler (Xcode command line tools on macOS) and Rcpp.
 
 ```r
 devtools::install_github("BIMSBbioinfo/RSTalign")
@@ -41,15 +51,3 @@ library(RSTalign)
 M0 <- landmark_affine(source_cells, target_cells)    # click >= 3 pairs, check the overlay, Done
 source_start <- apply_affine(source_cells, M0)       # then rasterize source_start as above
 ```
-
-## Credit, license and citation
-
-RSTalign is an independent R port of the C++ engine of [STalign](https://github.com/JEFworks-Lab/STalign)
-(Clifton et al., 2023); it is not an official STalign release. The engine was written by Kamil
-Slowikowski, and STalign is copyright of the JEFworks Lab. RSTalign is released under the GPL-3, like
-STalign, and the notices of all the code it contains are in [`inst/COPYRIGHTS`](inst/COPYRIGHTS). If you
-use it, please cite the STalign paper (`citation("RSTalign")`):
-
-> Clifton K, Anant M, Aihara G, Atta L, Aimiuwu OK, Kebschull JM, Miller MI, Tward D, Fan J (2023).
-> STalign: Alignment of spatial transcriptomics data using diffeomorphic metric mapping.
-> *Nature Communications* 14, 8123. <https://doi.org/10.1038/s41467-023-43915-7>
