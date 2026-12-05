@@ -36,7 +36,7 @@ RSTalign needs a C++17 compiler (Xcode command line tools on macOS) and Rcpp.
 devtools::install_github("BIMSBbioinfo/RSTalign")
 ```
 
-## Usage
+# Usage
 
 `lddmm()` has no affine pre-fit, so the source has to start in roughly the pose of the target. A
 rotation and a shift, or any other affine map, is written as a `2 x 3` matrix `[L | t]` acting on
