@@ -5,7 +5,6 @@ RSTalign is free software, released under the GNU General Public License, versio
 https://www.gnu.org/licenses/gpl-3.0.html, or the file LICENSE in the source repository. It comes
 with no warranty. It contains code from other projects, listed here with their licenses.
 
-
 1. STalign (GPL-3)
 ------------------
 
@@ -85,15 +84,3 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 -----8<----- end of pocketfft LICENSE.md -----8<-----
-
-
-3. Example data (not covered by the GPL)
-----------------------------------------
-
-inst/extdata/ holds the cell positions of two sections (Slice 2, replicates 2 and 3) of the
-"Vizgen MERFISH Mouse Brain Receptor Map" data release. They are the tables that the STalign
-tutorial uses (docs/merfish_data/ of the STalign repository; identical once decompressed).
-
-These tables are not RSTalign's work and are not released under the GPL. They are distributed by
-Vizgen under its own terms, on https://info.vizgen.com/mouse-brain-data, which asks that the data be
-cited as "Vizgen Data Release V1.0". Read those terms before you use or redistribute the data.

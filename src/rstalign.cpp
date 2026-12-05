@@ -1,4 +1,4 @@
-// Part of RSTalign, released under the GNU GPL, version 3 (see LICENSE). Derived from STalign
+// Derived from STalign
 // (https://github.com/JEFworks-Lab/STalign, GPL-3, commit 8a84bf1): STalign/_cpp/module.cpp.
 // Modified, 2026-12-05: the pybind11 binding of the original is rewritten as an Rcpp binding for R.
 // See inst/COPYRIGHTS for the notices of the code this package contains.

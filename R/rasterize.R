@@ -1,4 +1,4 @@
-# Part of RSTalign, released under the GNU GPL, version 3 (see LICENSE). Derived from STalign
+# Derived from STalign
 # (https://github.com/JEFworks-Lab/STalign, GPL-3, commit 8a84bf1): STalign/_raster.py.
 # Modified, 2026-12-05: the Python code of the original is rewritten in R.
 # See inst/COPYRIGHTS for the notices of the code this package contains.
