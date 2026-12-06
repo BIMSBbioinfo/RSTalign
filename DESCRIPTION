@@ -26,3 +26,4 @@ SystemRequirements: C++17
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.2
+URL: http://bioinformatics.mdc-berlin.de/RSTalign/

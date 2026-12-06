@@ -5,3 +5,7 @@
 ^src/.*\.(o|so|dll)$
 ^src/README\.md$
 ^LICENSE$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
+^\.github$
