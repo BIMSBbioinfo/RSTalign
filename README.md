@@ -1,14 +1,14 @@
-## RSTalign
+# RSTalign
 
-RSTalign is an independent R port of the C++ engine of [STalign](https://github.com/JEFworks-Lab/STalign)
-(Clifton et al., 2023), and it is not an official STalign release. STalign is released under the GPL-3. 
+RSTalign is an experimental R port of the C++ engine of [STalign](https://github.com/JEFworks-Lab/STalign)
+(Clifton et al., 2023), and it is not an official STalign release. 
 If you use STalign, please cite the paper (`citation("RSTalign")`):
 
 > Clifton K, Anant M, Aihara G, Atta L, Aimiuwu OK, Kebschull JM, Miller MI, Tward D, Fan J (2023).
 > STalign: Alignment of spatial transcriptomics data using diffeomorphic metric mapping.
 > *Nature Communications* 14, 8123. <https://doi.org/10.1038/s41467-023-43915-7>
 
-# Implementation
+## Implementation
 
 A minimal R interface (using `Rcpp`) to the C++ LDDMM engine of the Python package
 [STalign](https://github.com/JEFworks-Lab/STalign) (CPU, float64), through Rcpp.
@@ -36,7 +36,7 @@ RSTalign needs a C++17 compiler (Xcode command line tools on macOS) and Rcpp.
 devtools::install_github("BIMSBbioinfo/RSTalign")
 ```
 
-# Usage
+## Usage
 
 `lddmm()` has no affine pre-fit, so the source has to start in roughly the pose of the target. A
 rotation and a shift, or any other affine map, is written as a `2 x 3` matrix `[L | t]` acting on
