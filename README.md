@@ -1,8 +1,9 @@
 # RSTalign
 
 RSTalign is an experimental R port of the C++ engine of [STalign](https://github.com/JEFworks-Lab/STalign)
-(Clifton et al., 2023), and it is not an official STalign release. 
-If you use STalign, please cite the paper (`citation("RSTalign")`):
+(Clifton et al., 2023), and it is not an official STalign release. RSTalign is still under development.
+
+If you use STalign or RSTalign, please cite the paper (`citation("RSTalign")`):
 
 > Clifton K, Anant M, Aihara G, Atta L, Aimiuwu OK, Kebschull JM, Miller MI, Tward D, Fan J (2023).
 > STalign: Alignment of spatial transcriptomics data using diffeomorphic metric mapping.
