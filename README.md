@@ -30,7 +30,15 @@ It runs both engines: 2D image to 2D image (`LDDMM`) and 3D volume to 2D slice
 
 ## Installation
 
-RSTalign needs a C++17 compiler (Xcode command line tools on macOS) and Rcpp.
+You can install RSTalign from R-universe:
+
+```r
+install.packages('RSTalign', repos = c('https://bimsbbioinfo.r-universe.dev', 
+                                       'https://cloud.r-project.org'))
+```
+
+The development version of RSTalign needs a C++17 compiler (Xcode 
+command line tools on macOS) and Rcpp.
 
 ```r
 devtools::install_github("BIMSBbioinfo/RSTalign")
