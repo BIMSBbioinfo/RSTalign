@@ -354,6 +354,48 @@ round(max(sqrt(res$v[, , , 1]^2 + res$v[, , , 2]^2))) # largest velocity (µm pe
 #> [1] 842
 ```
 
+## Moving the cells
+
+The images were the means of finding the map.
+[`transform_points()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/transform_points.md)
+applies it to the cells themselves. Give it the cells in the pose the
+source image had when it was fitted, here `source_start` (the cells
+after `M0`, not `source_cells`), and it returns them in the target’s
+coordinates. It applies the whole fitted map, the flow of `res$v` and
+then `res$A`, and it keeps the other columns of a data frame. `M0` is
+not applied again.
+
+``` r
+
+moved_cells <- transform_points(source_start, res)
+head(moved_cells)
+#>          x        y
+#> 1 1149.763 7938.925
+#> 2 1182.329 8020.151
+#> 3 1159.805 8020.701
+#> 4 1163.766 8036.919
+#> 5 1152.576 7959.663
+#> 6 1159.881 7988.879
+
+# how far the cells moved, in micrometers
+moved_by <- sqrt((moved_cells$x - source_start$x)^2 + (moved_cells$y - source_start$y)^2)
+round(summary(moved_by))
+#>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+#>       2     192     294     291     381     810
+```
+
+The source cells (magenta) are drawn over the target cells (green)
+before and after:
+
+``` r
+
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+overlay_points(source_start, target_cells, "Before: rotated source cells", both_x, both_y)
+overlay_points(moved_cells, target_cells, "After: moved source cells", both_x, both_y)
+```
+
+![](lddmm-merfish_files/figure-html/cells-after-1.png)
+
 ## Convergence
 
 `Esave` holds the energy of every iteration: the total `E`, the matching
@@ -374,10 +416,8 @@ legend("right", c("E", "EM", "ER"), col = c("black", "firebrick", "steelblue"), 
 
 ## What is not covered
 
-The Python tutorial finishes by moving the individual cells to their
-aligned positions (`transform_points_source_to_target`). RSTalign has no
-such function: `pointsIt` only carries the landmarks passed as `pointsI`
-/ `pointsJ`, and those also enter the energy. The figures above
-therefore move the source *image* onto the target, not the cells. There
-is also no ground truth for these data, so the quality is judged from
-the overlays and the image difference above.
+[`transform_points()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/transform_points.md)
+moves cells from the source to the target. It has no backward direction
+(target to source), and it works on 2D fits only. There is also no
+ground truth for these data, so the quality is judged from the overlays
+and the image difference above.

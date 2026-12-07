@@ -12,3 +12,5 @@
   : LDDMM with the STalign C++ engine
 - [`rasterize()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/rasterize.md)
   : Rasterize a point cloud into a density image
+- [`transform_points()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/transform_points.md)
+  : Move points by a fitted LDDMM map

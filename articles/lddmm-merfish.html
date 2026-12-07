@@ -361,13 +361,48 @@ is in the velocity field <code>v</code>.</p>
 <span><span class="co">#&gt; [1] 842</span></span></code></pre></div>
 </div>
 <div class="section level2">
+<h2 id="moving-the-cells">Moving the cells<a class="anchor" aria-label="anchor" href="#moving-the-cells"></a>
+</h2>
+<p>The images were the means of finding the map.
+<code><a href="../reference/transform_points.html">transform_points()</a></code> applies it to the cells themselves. Give
+it the cells in the pose the source image had when it was fitted, here
+<code>source_start</code> (the cells after <code>M0</code>, not
+<code>source_cells</code>), and it returns them in the target’s
+coordinates. It applies the whole fitted map, the flow of
+<code>res$v</code> and then <code>res$A</code>, and it keeps the other
+columns of a data frame. <code>M0</code> is not applied again.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">moved_cells</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transform_points.html">transform_points</a></span><span class="op">(</span><span class="va">source_start</span>, <span class="va">res</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">moved_cells</span><span class="op">)</span></span>
+<span><span class="co">#&gt;          x        y</span></span>
+<span><span class="co">#&gt; 1 1149.763 7938.925</span></span>
+<span><span class="co">#&gt; 2 1182.329 8020.151</span></span>
+<span><span class="co">#&gt; 3 1159.805 8020.701</span></span>
+<span><span class="co">#&gt; 4 1163.766 8036.919</span></span>
+<span><span class="co">#&gt; 5 1152.576 7959.663</span></span>
+<span><span class="co">#&gt; 6 1159.881 7988.879</span></span>
+<span></span>
+<span><span class="co"># how far the cells moved, in micrometers</span></span>
+<span><span class="va">moved_by</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="op">(</span><span class="va">moved_cells</span><span class="op">$</span><span class="va">x</span> <span class="op">-</span> <span class="va">source_start</span><span class="op">$</span><span class="va">x</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="op">(</span><span class="va">moved_cells</span><span class="op">$</span><span class="va">y</span> <span class="op">-</span> <span class="va">source_start</span><span class="op">$</span><span class="va">y</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">moved_by</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
+<span><span class="co">#&gt;       2     192     294     291     381     810</span></span></code></pre></div>
+<p>The source cells (magenta) are drawn over the target cells (green)
+before and after:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">overlay_points</span><span class="op">(</span><span class="va">source_start</span>, <span class="va">target_cells</span>, <span class="st">"Before: rotated source cells"</span>, <span class="va">both_x</span>, <span class="va">both_y</span><span class="op">)</span></span>
+<span><span class="fu">overlay_points</span><span class="op">(</span><span class="va">moved_cells</span>, <span class="va">target_cells</span>, <span class="st">"After: moved source cells"</span>, <span class="va">both_x</span>, <span class="va">both_y</span><span class="op">)</span></span></code></pre></div>
+<p><img src="lddmm-merfish_files/figure-html/cells-after-1.png" class="r-plt" alt="" width="880" style="display: block; margin: auto;"></p>
+</div>
+<div class="section level2">
 <h2 id="convergence">Convergence<a class="anchor" aria-label="anchor" href="#convergence"></a>
 </h2>
 <p><code>Esave</code> holds the energy of every iteration: the total
 <code>E</code>, the matching term <code>EM</code> and the regularization
 term <code>ER</code>. The fit has settled when the curve is flat; if it
 is still falling, raise <code>niter</code>.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">energy</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">$</span><span class="va">Esave</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"E"</span>, <span class="st">"EM"</span>, <span class="st">"ER"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">energy</span><span class="op">[</span><span class="va">energy</span> <span class="op">&lt;=</span> <span class="fl">0</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span>  <span class="co"># ER is exactly 0 at the first iteration, where v is still 0</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
@@ -379,14 +414,10 @@ is still falling, raise <code>niter</code>.</p>
 <div class="section level2">
 <h2 id="what-is-not-covered">What is not covered<a class="anchor" aria-label="anchor" href="#what-is-not-covered"></a>
 </h2>
-<p>The Python tutorial finishes by moving the individual cells to their
-aligned positions (<code>transform_points_source_to_target</code>).
-RSTalign has no such function: <code>pointsIt</code> only carries the
-landmarks passed as <code>pointsI</code> / <code>pointsJ</code>, and
-those also enter the energy. The figures above therefore move the source
-<em>image</em> onto the target, not the cells. There is also no ground
-truth for these data, so the quality is judged from the overlays and the
-image difference above.</p>
+<p><code><a href="../reference/transform_points.html">transform_points()</a></code> moves cells from the source to the
+target. It has no backward direction (target to source), and it works on
+2D fits only. There is also no ground truth for these data, so the
+quality is judged from the overlays and the image difference above.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
