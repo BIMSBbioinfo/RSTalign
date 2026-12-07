@@ -24,6 +24,7 @@ Suggests:
   ggplot2, 
   knitr, 
   patchwork, 
+  png, 
   rmarkdown, 
   shiny, 
   testthat (>= 3.0.0)
