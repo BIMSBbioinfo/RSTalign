@@ -64,5 +64,5 @@ test_that("the image feeds lddmm", {
   t <- rasterize(x + 40, y - 30, dx = 50, blur = 1)
   res <- lddmm(list(s$y, s$x), s$M / max(s$M), list(t$y, t$x), t$M / max(t$M),
                a = 200, sigmaM = 0.3, sigmaR = 5e3, epL = 1e-5, epT = 1e-2, epV = 0.2, niter = 3)
-  expect_identical(dim(res$AI), c(1L, length(t$y), length(t$x)))
+  expect_identical(dim(res$AI), c(length(t$y), length(t$x)))
 })
