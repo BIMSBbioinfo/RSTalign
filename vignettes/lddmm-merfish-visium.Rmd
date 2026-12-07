@@ -1,0 +1,286 @@
+---
+title: "Aligning MERFISH cells to a Visium H&E image with RSTalign"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Aligning MERFISH cells to a Visium H&E image with RSTalign}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.align = "center", dpi = 110)
+```
+
+This vignette aligns the cells of a MERFISH dataset to a histology image. The source is the section
+of the [MERFISH mouse brain map](https://info.vizgen.com/mouse-brain-map) of the
+[MERFISH vignette](lddmm-merfish.html) (S2R3). The target is an H&E-stained image of a coronal
+section of the adult mouse brain from a Visium experiment of 10x Genomics, from a different sample 
+(and different tissue block) at about the same position along the anterior-posterior axis. 
+
+It is the image of the [MERFISH to Visium tutorial](https://jef.works/STalign/notebooks/merfish-visium-alignment.html) of
+STalign, which this vignette follows.
+
+The workflow is that of the MERFISH vignette, with two differences. The target is an image, so
+rasterization is only performed on the MERFISH data, and the image shows one hemisphere of the brain, while
+the MERFISH section shows both.
+
+```{r dependencies}
+library(EBImage)
+library(ggplot2)
+library(patchwork)
+library(RSTalign)
+```
+
+## The data
+
+The source cells are read as in the MERFISH vignette, from the `x` and `y` coordinates, which are in
+micrometers.
+
+```{r data}
+read_cells <- function(file) {
+  d <- read.csv(system.file("extdata", file, package = "RSTalign"))
+  data.frame(x = d$center_x, y = d$center_y)
+}
+source_cells <- read_cells("datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate3_cell_metadata_S2R3.csv.gz")
+head(source_cells)
+```
+
+STalign scales the image to the range 0 to 1 before the alignment, and so does `normalize()` of
+EBImage.
+
+```{r image}
+he <- readImage(system.file("extdata", "adut_mouse_brain_visium.png", package = "RSTalign"))
+he <- normalize(he, separate = FALSE)
+he
+```
+
+Here are the two data sets. The cells have `y` pointing up, and the rows of an image count downward,
+so the `y` axis of the image is reversed. This way the dorsal side is at the top in both.
+
+```{r raw, fig.width = 5, fig.height = 5.4, fig.show = "hold", out.width = "49%"}
+g_source <- ggplot(source_cells, aes(x, y)) +
+  geom_point(shape = ".", alpha = 0.5) +
+  coord_equal() +
+  labs(title = "MERFISH cells (source)", x = "x (µm)", y = "y (µm)") +
+  theme_classic()
+
+g_target <- ggplot() +
+  annotation_raster(as.raster(he), xmin = 0.5, xmax = dim(he)[1] + 0.5,
+                              ymin = dim(he)[2] + 0.5, ymax = 0.5) +
+  expand_limits(x = c(0.5, dim(he)[1] + 0.5), y = c(0.5, dim(he)[2] + 0.5)) +
+  scale_y_reverse() +
+  coord_fixed(expand = FALSE) +
+  labs(title = "H&E image (target)", x = "x (pixels)", y = "y (pixels)") +
+  theme_classic()
+
+g_source + g_target
+```
+
+## The initial alignment
+
+As in the MERFISH vignette, `lddmm()` needs the source to start in roughly the pose of the target,
+which we give as an affine transformation found from matching landmarks.
+
+```{r landmarks}
+landmarks <- data.frame(
+  landmark = c("dentate gyrus", "ventral notch", "lateral notch"),
+  cell_x  = c(5470, 6750, 9680), cell_y  = c(4880, 1000, 3450),   # source (µm)
+  image_x = c( 695,  952, 1505), image_y = c(1045, 1700, 1320)    # target (pixels)
+)
+landmarks
+```
+
+The figure shows the landmarks on a density image of the cells, made with `rasterize()` for display
+only, and on the image. The dashed line is the midline: the image shows the half to its right. The
+image is shown in the window that holds the tissue.
+
+```{r landmark-points, fig.width = 8, fig.height = 4.4}
+shown <- rasterize(source_cells$x, source_cells$y, dx = 30, blur = 1.5)
+
+# the density image, one row per y
+shown_frame <- expand.grid(y = shown$y, x = shown$x)
+shown_frame$value <- as.vector(shown$M)
+
+p_source <- ggplot(shown_frame, aes(x, y, fill = value)) +
+  geom_raster() +
+  scale_fill_gradientn(colours = gray.colors(256, start = 0, end = 1), guide = "none") +
+  geom_vline(xintercept = 4900, colour = "cyan", linetype = "dashed") +
+  geom_point(aes(cell_x, cell_y), data = landmarks, inherit.aes = FALSE,
+             shape = 21, fill = "yellow", size = 3) +
+  geom_text(aes(cell_x, cell_y, label = seq_len(3)), data = landmarks, inherit.aes = FALSE,
+            colour = "yellow", fontface = "bold", hjust = -1) +
+  coord_fixed(xlim = c(0, 10500), expand = FALSE) +
+  labs(title = "Source", x = "x (µm)", y = "y (µm)") +
+  theme_classic()
+
+p_target <- ggplot() +
+  annotation_raster(as.raster(he), xmin = 0.5, xmax = dim(he)[1] + 0.5,
+                              ymin = dim(he)[2] + 0.5, ymax = 0.5) +
+  geom_point(aes(image_x, image_y), data = landmarks, shape = 21, fill = "yellow", size = 3) +
+  geom_text(aes(image_x, image_y, label = seq_len(3)), data = landmarks,
+            colour = "yellow", fontface = "bold", hjust = -1) +
+  scale_y_reverse() +
+  coord_fixed(xlim = c(380, 1620), ylim = c(1920, 510), expand = FALSE) +
+  labs(title = "Target", x = "x (pixels)", y = "y (pixels)") +
+  theme_classic()
+
+p_source + p_target
+```
+
+`affine_from_landmarks()` finds the `2 x 3` matrix that takes the cells to the image: micrometers of
+the cells to pixels of the image. All the cells are moved with it.
+
+```{r affine}
+M0 <- affine_from_landmarks(from = cbind(landmarks$cell_x, landmarks$cell_y),
+                            to   = cbind(landmarks$image_x, landmarks$image_y))
+round(M0, 4)
+source_start <- apply_affine(source_cells, M0)
+
+ggplot() +
+  annotation_raster(as.raster(he), xmin = 0.5, xmax = dim(he)[1] + 0.5,
+                              ymin = dim(he)[2] + 0.5, ymax = 0.5) +
+  geom_point(aes(x, y), data = source_start, shape = ".", alpha = 0.6, color = "orange") +
+  guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
+  scale_y_reverse() +
+  coord_fixed(xlim = c(-300, 1620), ylim = c(1920, 510), expand = FALSE) +
+  labs(title = "Cells after the initial alignment", x = "x (pixels)", y = "y (pixels)") +
+  theme_classic()
+```
+
+## Preparing the images
+
+The cells become a density image with `rasterize()`, with 30 µm pixels and `blur = 1.5` as
+in the MERFISH vignette. `lddmm()` takes arrays with the channels first, then the rows and the
+columns. `aperm()` reorders the axes of the image to that layout.
+
+```{r rasterize}
+src <- rasterize(source_cells$x, source_cells$y, dx = 30, blur = 1.5)
+
+density <- src$M / max(src$M)
+I <- array(rep(density, 3), c(dim(density), 3))
+I <- aperm(I, c(3, 1, 2))
+
+# (width, height, channels) to (channels, rows, columns)
+J <- aperm(imageData(he), c(3, 2, 1))
+
+# channels, rows, columns
+dim(I)
+dim(J)
+```
+
+The figure shows the two images side by side, in the pose of the image: the density image is drawn
+from the cells after the initial alignment (with `rasterize()`, for display only), so that it has the
+pixels of the image as coordinates.
+
+```{r rasterize-images, fig.width = 8, fig.height = 4.4}
+src_vis <- rasterize(source_start$x, source_start$y, dx = 4, blur = 1.5)
+
+src_frame <- expand.grid(y = src_vis$y, x = src_vis$x)
+src_frame$value <- as.vector(src_vis$M / max(src_vis$M))
+
+p_source <- ggplot(src_frame, aes(x, y, fill = value)) +
+  annotate("rect", xmin = -300, xmax = 1620, ymin = 510, ymax = 1920, fill = "black") +
+  geom_raster() +
+  scale_fill_gradientn(colours = gray.colors(256, start = 0, end = 1), guide = "none") +
+  scale_y_reverse() +
+  coord_fixed(xlim = c(-300, 1620), ylim = c(1920, 510), expand = FALSE) +
+  labs(title = "Source (after the initial alignment)", x = "x (pixels)", y = "y (pixels)") +
+  theme_classic()
+
+p_target <- ggplot() +
+  annotation_raster(as.raster(he), xmin = 0.5, xmax = dim(he)[1] + 0.5,
+                              ymin = dim(he)[2] + 0.5, ymax = 0.5) +
+  scale_y_reverse() +
+  coord_fixed(xlim = c(-300, 1620), ylim = c(1920, 510), expand = FALSE) +
+  labs(title = "Target", x = "x (pixels)", y = "y (pixels)") +
+  theme_classic()
+
+p_source + p_target
+```
+
+## LDDMM alignment
+
+We give `lddmm()` the initial alignment as its starting affine `A`, and set the number of iterations
+and a few more arguments. They are those of the STalign tutorial for this pair of images, and they
+are in its units: the source in micrometers, the target in pixels.
+
+```{r fit}
+# the initial alignment as a 3 x 3 matrix on (row, column) = (y, x)
+A0 <- rbind(M0[2, c(2, 1, 3)], M0[1, c(2, 1, 3)], c(0, 0, 1))
+
+res <- lddmm(
+  xI = list(src$y, src$x), I = I,
+  xJ = list(seq_len(dim(J)[2]), seq_len(dim(J)[3])), J = J,
+  A = A0,
+  niter = 200,
+  diffeo_start = 100,
+  epL = 5e-11, epT = 5e-4, epV = 50,
+  sigmaM = 0.18, sigmaB = 0.18, sigmaA = 0.18,
+  num_threads = 2
+)
+names(res)
+```
+
+`res$A` maps source coordinates (micrometers) to target coordinates (pixels) in
+**(row, column) = (y, x)** order. It started as `A0`, so it contains the initial alignment.
+
+```{r result}
+round(A0, 3)
+round(res$A, 3)
+
+# largest velocity (µm per unit time)
+round(max(sqrt(res$v[, , , 1]^2 + res$v[, , , 2]^2)))
+```
+
+## Convergence
+
+`Esave` holds the energy of every iteration: the total `E`, the matching term `EM` and the
+regularization term `ER`.
+
+```{r energy, fig.width = 6, fig.height = 3.6}
+energy <- data.frame(iteration = rep(seq_len(nrow(res$Esave)), 3),
+                     term = rep(c("E", "EM", "ER"), each = nrow(res$Esave)),
+                     value = as.vector(res$Esave[, c("E", "EM", "ER")]))
+
+# ER is exactly 0 at the first iteration, where v is still 0
+energy <- energy[energy$value > 0, ]
+
+ggplot(energy, aes(iteration, value, colour = term)) +
+  geom_line(linewidth = 0.8) +
+  scale_y_log10() +
+  scale_colour_manual(name = NULL,
+                      values = c(E = "black", EM = "firebrick", ER = "steelblue"),
+                      labels = c(E = "E (total)", EM = "EM (matching)", ER = "ER (regularization)")) +
+  labs(x = "iteration", y = "energy") +
+  theme_classic()
+```
+
+## Transforming cell coordinates
+
+`transform_points()` moves the cells themselves. Give it the cells in the pose the source image had
+when it was fitted.
+
+```{r move-cells}
+moved_cells <- transform_points(source_cells, res)
+head(moved_cells)
+```
+
+The cells are drawn over the image before and after the fit.
+
+```{r cells-after, fig.width = 8, fig.height = 4.2}
+g_list <- list()
+data_list <- list(source_start, moved_cells)
+title_list <- c("After the initial alignment", "After LDDMM")
+for (i in 1:2) {
+  g_list[[i]] <- ggplot() +
+    annotation_raster(as.raster(he), xmin = 0.5, xmax = dim(he)[1] + 0.5,
+                      ymin = dim(he)[2] + 0.5, ymax = 0.5) +
+    geom_point(aes(x, y), data = data_list[[i]], shape = ".", alpha = 0.3, color = "orange") +
+    guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
+    scale_y_reverse() +
+    coord_fixed(xlim = c(-300, 1620), ylim = c(1920, 510), expand = FALSE) +
+    labs(title = title_list[i], x = "x (pixels)", y = "y (pixels)") +
+    theme_classic()
+}
+g_list[[1]] + g_list[[2]] + patchwork::plot_layout(guides = "collect")
+```

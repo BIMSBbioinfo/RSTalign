@@ -21,6 +21,7 @@ Encoding: UTF-8
 Imports: Rcpp, graphics, grDevices, stats
 LinkingTo: Rcpp
 Suggests: 
+  EBImage, 
   ggplot2, 
   knitr, 
   patchwork, 
