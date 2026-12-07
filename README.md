@@ -21,7 +21,10 @@ A minimal R interface (using `Rcpp`) to the C++ LDDMM engine of the Python packa
   clouds to get such a matrix.
 * `R/rasterize.R` and `src/rasterize.cpp` are `rasterize()`, which turns a point cloud into the
   density image `lddmm()` needs: the C++ port of `STalign.rasterize` (`_raster.py`), without the
-  figure it draws.
+  figure it draws. A single `blur` gives a matrix (rows = `y`), several give an array with the
+  channels first.
+* `transform_points()` moves the cells themselves by the fitted map (`transform_points_source_to_target`
+  of STalign), in 2D. It has the compiled engine do the mapping, so no C++ is added.
 * `src/stalign/` holds the engine sources, **vendored** (copied unmodified) from `STalign/_cpp/` of
   the original repository, including `pocketfft`. The source repository, the exact commit ID, and how to check 
   or update the copy are in [`src/README.md`](src/README.md).

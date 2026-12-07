@@ -49,11 +49,13 @@ A list with
 \itemize{
 \item \code{x}: the coordinates of the pixel columns,
 \item \code{y}: the coordinates of the pixel rows,
-\item \code{M}: the image, an array of dimensions \code{c(length(blur), length(y), length(x))}, channels
-first, the first image axis being the rows (\code{y}) as in \code{\link[=lddmm]{lddmm()}}.
+\item \code{M}: the image. With a single \code{blur} (one channel) a matrix of dimensions
+\code{c(length(y), length(x))}, the rows being \code{y} as in \code{\link[=lddmm]{lddmm()}}. With several, an array of
+dimensions \code{c(length(blur), length(y), length(x))}, channels first.
 }
 
-So \code{lddmm(xI = list(src$y, src$x), I = src$M, ...)} aligns an image made here.
+So \code{lddmm(xI = list(src$y, src$x), I = src$M, ...)} aligns an image made here, whichever form it
+has: \code{\link[=lddmm]{lddmm()}} takes a matrix as one channel.
 }
 \description{
 Turns the positions of cells (or spots, or transcripts) into the image that \code{\link[=lddmm]{lddmm()}} needs.
@@ -81,8 +83,10 @@ will want to divide it by its maximum (or similar), because the step sizes \code
 file <- system.file("extdata", package = "RSTalign", mustWork = TRUE)
 cells <- read.csv(list.files(file, pattern = "S2R3[.]csv[.]gz$", full.names = TRUE))
 img <- rasterize(cells$center_x, cells$center_y, dx = 30, blur = 1.5)
-dim(img$M)                 # channels, rows (y), columns (x)
-image(img$x, img$y, t(img$M[1, , ]), asp = 1)
+dim(img$M)                 # rows (y), columns (x)
+image(img$x, img$y, t(img$M), asp = 1)
+multi <- rasterize(cells$center_x, cells$center_y, dx = 30, blur = c(2, 1))
+dim(multi$M)               # several blurs: channels, rows (y), columns (x)
 }
 \seealso{
 \code{\link[=lddmm]{lddmm()}}; \code{vignette("lddmm-merfish")} for an alignment of two sets of cells.

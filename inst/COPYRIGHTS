@@ -28,6 +28,7 @@ Paper:   Clifton K, Anant M, Aihara G, Atta L, Aimiuwu OK, Kebschull JM, Miller 
     src/rstalign.cpp      from STalign/_cpp/module.cpp (the binding of the engine)
     src/rasterize.cpp     from STalign/_raster.py (rasterize)
     R/rasterize.R         from STalign/_raster.py (rasterize)
+    R/transform.R         from STalign/_transforms.py (transform_points_source_to_target)
     R/lddmm.R             the velocity grid and the smoothing kernel, from STalign/_lddmm_common.py
   The R and C++ code was written for this package, following the Python code. Each of these
   files says in its header that it was changed from the original, and when (2026-12-05).

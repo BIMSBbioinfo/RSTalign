@@ -18,9 +18,15 @@ Description: Runs the CPU C++ engine of the 'STalign' Python package (LDDMM for 
 License: GPL-3
 Copyright: inst/COPYRIGHTS
 Encoding: UTF-8
-Imports: Rcpp, graphics, grDevices, stats
+Imports: Rcpp, graphics, grDevices, stats, EBImage
 LinkingTo: Rcpp
-Suggests: knitr, rmarkdown, shiny, testthat (>= 3.0.0)
+Suggests: 
+  ggplot2, 
+  knitr, 
+  patchwork, 
+  rmarkdown, 
+  shiny, 
+  testthat (>= 3.0.0)
 VignetteBuilder: knitr
 SystemRequirements: C++17
 Config/testthat/edition: 3

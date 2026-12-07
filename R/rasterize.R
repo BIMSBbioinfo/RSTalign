@@ -47,10 +47,12 @@
 #' @return A list with
 #'   * `x`: the coordinates of the pixel columns,
 #'   * `y`: the coordinates of the pixel rows,
-#'   * `M`: the image, an array of dimensions `c(length(blur), length(y), length(x))`, channels
-#'     first, the first image axis being the rows (`y`) as in [lddmm()].
+#'   * `M`: the image. With a single `blur` (one channel) a matrix of dimensions
+#'     `c(length(y), length(x))`, the rows being `y` as in [lddmm()]. With several, an array of
+#'     dimensions `c(length(blur), length(y), length(x))`, channels first.
 #'
-#'   So `lddmm(xI = list(src$y, src$x), I = src$M, ...)` aligns an image made here.
+#'   So `lddmm(xI = list(src$y, src$x), I = src$M, ...)` aligns an image made here, whichever form it
+#'   has: [lddmm()] takes a matrix as one channel.
 #'
 #' @seealso [lddmm()]; `vignette("lddmm-merfish")` for an alignment of two sets of cells.
 #' @examples
@@ -58,8 +60,10 @@
 #' file <- system.file("extdata", package = "RSTalign", mustWork = TRUE)
 #' cells <- read.csv(list.files(file, pattern = "S2R3[.]csv[.]gz$", full.names = TRUE))
 #' img <- rasterize(cells$center_x, cells$center_y, dx = 30, blur = 1.5)
-#' dim(img$M)                 # channels, rows (y), columns (x)
-#' image(img$x, img$y, t(img$M[1, , ]), asp = 1)
+#' dim(img$M)                 # rows (y), columns (x)
+#' image(img$x, img$y, t(img$M), asp = 1)
+#' multi <- rasterize(cells$center_x, cells$center_y, dx = 30, blur = c(2, 1))
+#' dim(multi$M)               # several blurs: channels, rows (y), columns (x)
 #' @export
 rasterize <- function(x, y, g = 1, dx = 30, blur = NULL, expand = 1.1, wavelet_magnitude = FALSE,
                       use_windowing = TRUE, blur_um = NULL) {
@@ -106,7 +110,7 @@ rasterize <- function(x, y, g = 1, dx = 30, blur = NULL, expand = 1.1, wavelet_m
   gy <- pixel_axis(y, dx, expand)
   M <- .rasterize(x, y, g, gx, gy, dx, blur, isTRUE(use_windowing), isTRUE(wavelet_magnitude))
   if (wavelet_magnitude) M <- abs(M)
-  list(x = gx, y = gy, M = M)
+  list(x = gx, y = gy, M = M)  # M: a matrix (rows = y, columns = x) for one blur, else channels first
 }
 
 # Pixel centers along one axis, exactly as numpy.arange(lo, hi, dx) on the box of the cells grown by

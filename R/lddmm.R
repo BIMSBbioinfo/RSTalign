@@ -191,6 +191,8 @@ engine_result <- function(eng, xv) {
             "Jacobian; the landmark term used approximate positions there. The velocity field may ",
             "be too large for its nt time steps to be invertible.")
   colnames(s$Esave) <- c("E", "EM", "ER", "EP")[seq_len(ncol(s$Esave))]
+  if (dim(s$AI)[1L] == 1L) dim(s$AI) <- dim(s$AI)[-1L]
+  if (dim(s$fAI)[1L] == 1L) dim(s$fAI) <- dim(s$fAI)[-1L]
   out <- c(s[c("A", "v")], list(xv = xv), s[c("WM", "WB", "WA", "AI", "fAI", "Xs", "pointsIt", "Esave")])
   out[!vapply(out, is.null, NA)]
 }

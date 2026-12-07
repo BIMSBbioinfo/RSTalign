@@ -19,7 +19,8 @@
 using namespace Rcpp;
 
 // x, y, w: cells (finite coordinates, one weight each); X, Y: pixel centers along columns / rows;
-// blur: kernel width in pixels, one image channel per entry.  Returns an array (channels, rows, cols).
+// blur: kernel width in pixels, one image channel per entry.  Returns an array (channels, rows, cols),
+// or, with a single channel, the matrix (rows, cols): the buffer is the same, only its dim differs.
 // [[Rcpp::export(name = ".rasterize")]]
 NumericVector rasterize_cells(NumericVector x, NumericVector y, NumericVector w, NumericVector X,
                               NumericVector Y, double dx, NumericVector blur, bool windowing,
@@ -38,7 +39,8 @@ NumericVector rasterize_cells(NumericVector x, NumericVector y, NumericVector w,
   }
 
   NumericVector out((R_xlen_t)C * H * Wd);  // zero-initialised, index c + C * (row + H * col)
-  out.attr("dim") = IntegerVector::create(C, H, Wd);
+  // with C == 1 the index c + C * (row + H * col) is row + H * col, the layout of an R matrix
+  out.attr("dim") = (C == 1) ? IntegerVector::create(H, Wd) : IntegerVector::create(C, H, Wd);
   double* W = out.begin();
 
   const int maxwin = windowing ? (2 * r + 1) : std::max(H, Wd);
