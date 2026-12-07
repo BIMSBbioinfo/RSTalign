@@ -75,6 +75,7 @@ as_xy_matrix <- function(p, what = "points") {
     p <- if (all(c("x", "y") %in% names(p))) p[c("x", "y")] else if (ncol(p) == 2L) p else
       stop(what, " needs columns x and y")
     p <- as.matrix(p)
+    if (!nrow(p)) storage.mode(p) <- "double"  # as.matrix() of a data frame without rows is logical
   } else if (is.list(p)) {
     if (!all(c("x", "y") %in% names(p))) stop(what, " needs elements x and y")
     p <- cbind(as.numeric(p$x), as.numeric(p$y))
