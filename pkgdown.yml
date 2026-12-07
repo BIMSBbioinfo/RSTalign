@@ -2,8 +2,9 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
+  lddmm-merfish-visium: lddmm-merfish-visium.html
   lddmm-merfish: lddmm-merfish.html
-last_built: 2026-12-07T15:03Z
+last_built: 2026-12-07T22:59Z
 urls:
   reference: http://bioinformatics.mdc-berlin.de/RSTalign/reference
   article: http://bioinformatics.mdc-berlin.de/RSTalign/articles
