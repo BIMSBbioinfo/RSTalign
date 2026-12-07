@@ -272,7 +272,7 @@ draw_image <- function(r, main) {
   ext <- pixel_extent(r)
   image_frame(ext$x, ext$y, main)
   pal <- grDevices::colorRampPalette(c("white", "navy"))(64)
-  s <- scale_image(r$M[1L, , ])
+  s <- scale_image(r$M)
   draw_colours(r, matrix(pal[1L + round(63 * s)], nrow(s)))
 }
 
@@ -294,8 +294,8 @@ draw_overlay <- function(a, b, main) {
   step <- max(b$x[2L] - b$x[1L], sqrt(span_x * span_y / 4e6))  # at most ~4 million pixels
   r <- list(x = seq(min(a$x, b$x), max(a$x, b$x), by = step),
             y = seq(min(a$y, b$y), max(a$y, b$y), by = step))
-  s <- lookup_image(scale_image(a$M[1L, , ]), a, r$x, r$y)
-  t <- lookup_image(scale_image(b$M[1L, , ]), b, r$x, r$y)
+  s <- lookup_image(scale_image(a$M), a, r$x, r$y)
+  t <- lookup_image(scale_image(b$M), b, r$x, r$y)
   ext <- pixel_extent(r)
   image_frame(ext$x, ext$y, main)
   draw_colours(r, matrix(grDevices::rgb(s, t, s), nrow(s)))

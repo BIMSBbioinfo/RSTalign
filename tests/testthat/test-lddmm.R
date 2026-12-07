@@ -25,11 +25,11 @@ test_that("2D fit registers the images, with the right axis order and shapes", {
   res <- fit(niter = 300)
   expect_equal(dim(res$A), c(3, 3))
   expect_equal(dim(res$v), c(3, lengths(res$xv), 2))
-  expect_equal(dim(res$AI), c(1, length(y), length(x)))
+  expect_equal(dim(res$AI), c(length(y), length(x)))
   expect_equal(dim(res$WM), c(length(y), length(x)))
   expect_equal(colnames(res$Esave), c("E", "EM", "ER"))
   expect_lt(res$Esave[300, "E"], 0.01 * res$Esave[1, "E"])
-  expect_lt(sqrt(mean((res$AI[1, , ] - J)^2)), 0.05 * sqrt(mean((I - J)^2)))
+  expect_lt(sqrt(mean((res$AI - J)^2)), 0.05 * sqrt(mean((I - J)^2)))
   expect_gt(res$A[1, 3], 2)  # translation along the first (row) axis is positive ...
   expect_lt(res$A[2, 3], -1) # ... and along the second (column) axis negative
 })
@@ -56,7 +56,7 @@ test_that("3D volume to slice runs and returns the sampled locations", {
   res <- lddmm(list(z, yy, xx), V, list(yy, xx), S, a = 10, sigmaM = 0.1, niter = 10, num_threads = 2)
   expect_equal(dim(res$A), c(4, 4))
   expect_equal(dim(res$Xs), c(1, length(yy), length(xx), 3))
-  expect_equal(dim(res$fAI), c(1, 1, length(yy), length(xx)))
+  expect_equal(dim(res$fAI), c(1, length(yy), length(xx)))
 })
 
 test_that("inconsistent inputs are errors, not crashes", {

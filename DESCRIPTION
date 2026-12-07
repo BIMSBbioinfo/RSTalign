@@ -20,7 +20,13 @@ Copyright: inst/COPYRIGHTS
 Encoding: UTF-8
 Imports: Rcpp, graphics, grDevices, stats
 LinkingTo: Rcpp
-Suggests: knitr, rmarkdown, shiny, testthat (>= 3.0.0)
+Suggests: 
+  ggplot2, 
+  knitr, 
+  patchwork, 
+  rmarkdown, 
+  shiny, 
+  testthat (>= 3.0.0)
 VignetteBuilder: knitr
 SystemRequirements: C++17
 Config/testthat/edition: 3

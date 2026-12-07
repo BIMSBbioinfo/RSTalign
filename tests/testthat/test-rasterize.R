@@ -8,21 +8,25 @@ test_that("rasterize reproduces the Python package's rasterize", {
     info <- cs$name
     expect_identical(got$x, cs$out$x, info = info)  # same pixel grid, to the last bit
     expect_identical(got$y, cs$out$y, info = info)
-    expect_identical(dim(got$M), dim(cs$out$M), info = info)
-    expect_true(max(abs(got$M - cs$out$M)) <= 1e-12 * max(abs(cs$out$M)), info = info)
+    want <- cs$out$M  # Python's image is (channels, rows, columns); one channel is a matrix here
+    if (dim(want)[1L] == 1L) dim(want) <- dim(want)[-1L]
+    expect_identical(dim(got$M), dim(want), info = info)
+    expect_true(max(abs(got$M - want)) <= 1e-12 * max(abs(want)), info = info)
   }
 })
 
-test_that("the image has channels first, rows = y, and every cell adds its weight", {
+test_that("one channel is a matrix (rows = y), several channels come first, and every cell adds its weight", {
   set.seed(1)
   x <- runif(200, 0, 900); y <- runif(200, 0, 400)
   r <- rasterize(x, y, dx = 20, blur = 1)
-  expect_identical(dim(r$M), c(1L, length(r$y), length(r$x)))
+  expect_identical(dim(r$M), c(length(r$y), length(r$x)))
   expect_gt(length(r$x), length(r$y))              # wider than tall: columns are x
   expect_equal(sum(r$M), 200)                      # unit mass per cell, also at the border
   r3 <- rasterize(x, y, dx = 20, blur = c(2, 1, 0.5))
-  expect_identical(dim(r3$M)[1], 3L)
+  expect_identical(dim(r3$M), c(3L, length(r3$y), length(r3$x)))
   expect_equal(apply(r3$M, 1, sum), rep(200, 3))
+  # the matrix is the single channel of the array: same numbers as the multi-scale channel of that blur
+  expect_equal(r$M, rasterize(x, y, dx = 20, blur = c(1, 1))$M[1, , ])
 })
 
 test_that("the grid is the box of the cells grown by `expand`", {
@@ -60,5 +64,5 @@ test_that("the image feeds lddmm", {
   t <- rasterize(x + 40, y - 30, dx = 50, blur = 1)
   res <- lddmm(list(s$y, s$x), s$M / max(s$M), list(t$y, t$x), t$M / max(t$M),
                a = 200, sigmaM = 0.3, sigmaR = 5e3, epL = 1e-5, epT = 1e-2, epV = 0.2, niter = 3)
-  expect_identical(dim(res$AI), c(1L, length(t$y), length(t$x)))
+  expect_identical(dim(res$AI), c(length(t$y), length(t$x)))
 })
