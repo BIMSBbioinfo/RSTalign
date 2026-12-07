@@ -45,9 +45,6 @@ source_cells <- read_cells("datasets_mouse_brain_map_BrainReceptorShowcase_Slice
 head(source_cells)
 ```
 
-The target is a PNG file, which `readImage()` reads as a color image with values between 0 and 1.
-EBImage stores the width first, then the height and the three color channels (red, green and blue).
-
 STalign scales the image to the range 0 to 1 before the alignment, and so does `normalize()` of
 EBImage.
 
@@ -57,7 +54,7 @@ he <- normalize(he, separate = FALSE)
 he
 ```
 
-Here are the two datasets. The cells have `y` pointing up, and the rows of an image count downward,
+Here are the two data sets. The cells have `y` pointing up, and the rows of an image count downward,
 so the `y` axis of the image is reversed. This way the dorsal side is at the top in both.
 
 ```{r raw, fig.width = 5, fig.height = 5.4, fig.show = "hold", out.width = "49%"}
@@ -82,29 +79,7 @@ g_source + g_target
 ## The initial alignment
 
 As in the MERFISH vignette, `lddmm()` needs the source to start in roughly the pose of the target,
-which we give as an affine transformation found from matching landmarks. Two things are different
-here.
-
-The image holds one hemisphere, and the MERFISH section both. The right half of the section (the
-right half of the left panel above) has the orientation of the image up to the flip of `y`. We use
-all the cells. The cells of the left half have no counterpart in the image, and LDDMM cannot remove
-tissue, so they are moved by the map that the right half determines, and the image does not check
-where they end up. In our trials the alignment of the hemisphere was somewhat better when those cells
-were left out of the fit.
-
-The flip of `y` is part of the transformation. We do not need to do anything about it:
-`affine_from_landmarks()` finds it from the landmarks, as a negative entry in the matrix.
-
-We looked at the cell density of the source and at the image, and read off the positions of three
-structures that can be recognized in both. These are pairs of the kind that `landmark_affine()`
-collects by clicking. That app takes two sets of cells, not an image, so here we give them as numbers:
-micrometers for the cells, and pixels for the image.
-
-1. The closed end of the dentate gyrus, the C-shaped band of densely packed granule cells of the
-   hippocampus, which is bright in the density of cells and dark blue in the image.
-2. The apex of the notch in the ventral outline, where the medial lobe of the section meets the
-   rounded lobe on its lateral side.
-3. The small notch in the lateral outline.
+which we give as an affine transformation found from matching landmarks.
 
 ```{r landmarks}
 landmarks <- data.frame(
@@ -159,12 +134,6 @@ the cells to pixels of the image. All the cells are moved with it.
 M0 <- affine_from_landmarks(from = cbind(landmarks$cell_x, landmarks$cell_y),
                             to   = cbind(landmarks$image_x, landmarks$image_y))
 round(M0, 4)
-```
-
-The cells are drawn over the image. The image starts at `x = 0`, and the cells of the left half lie
-to the left of it.
-
-```{r affine-points, fig.width = 6.2, fig.height = 4.4}
 source_start <- apply_affine(source_cells, M0)
 
 ggplot() +
@@ -178,25 +147,11 @@ ggplot() +
   theme_classic()
 ```
 
-The cells of the right half cover the hemisphere. Away from the three landmarks they are still off
-by tens of pixels: the image sticks out of the cells on the right and at the bottom.
-
 ## Preparing the images
 
 The cells become a density image with `rasterize()`, with 30 µm pixels and `blur = 1.5` as
-in the MERFISH vignette. Unlike there, we rasterize the cells where they are, in micrometers, and not
-after `apply_affine()`. The source stays in micrometers and the target is in pixels, as in the STalign
-tutorial, and the initial alignment goes to `lddmm()` as its starting affine (next section). The
-arguments of `lddmm()` that we take from that tutorial are then in the units they were chosen for. The
-target is the image as it is.
-
-Both images are scaled to values between 0 and 1. The image has three channels, and `lddmm()` needs
-the same number for the source and the target, so the density is repeated in all three. The two do
-not need to look alike: the density is high where the image is dark, and `lddmm()` fits a contrast
-map between them (it is `res$fAI`), so inverting one of the images gives the same fit.
-
-`lddmm()` takes arrays with the channels first, then the rows and the columns. `aperm()` reorders the
-axes of the image to that layout. Nothing is resized.
+in the MERFISH vignette. `lddmm()` takes arrays with the channels first, then the rows and the
+columns. `aperm()` reorders the axes of the image to that layout.
 
 ```{r rasterize}
 src <- rasterize(source_cells$x, source_cells$y, dx = 30, blur = 1.5)
@@ -249,24 +204,6 @@ We give `lddmm()` the initial alignment as its starting affine `A`, and set the 
 and a few more arguments. They are those of the STalign tutorial for this pair of images, and they
 are in its units: the source in micrometers, the target in pixels.
 
-* `A` acts on (row, column) = (y, x) coordinates, so the columns and the rows of the matrix `M0` are
-  swapped. It takes micrometers of the cells to pixels of the image.
-* The images are scaled to values between 0 and 1 instead of counts per pixel, so the standard
-  deviations of the three classes are set to 0.18.
-* The energy is a sum over the pixels of the image, and the image has 3.7 million of them per
-  channel, so its gradients are large. The steps are much smaller than the defaults: `epL = 5e-11`,
-  `epT = 5e-4` and `epV = 50`, in place of 2e-8, 0.2 and 2000. The first `diffeo_start = 100`
-  iterations only fit the affine.
-* The smoothness scale of the velocity field is the default, `a = 500` µm.
-
-These values depend on the units. If the cells are moved to pixels with `apply_affine()` before
-`rasterize()`, as in the MERFISH vignette, a unit of the source is a pixel of the image, about
-`r round(1 / sqrt(abs(det(M0[, 1:2]))), 1)` µm, and `a` and all three steps have to be rescaled (`epV` by about the fourth power of
-the ratio of the units). With the values below and the cells in pixels, the fit ran away in our
-tests: the velocity field grew as large as the image and the cells were thrown out of the tissue. We
-did not search for the best values, so treat them as a start for a pair of images like this one. The
-fit takes about 40 seconds with two threads.
-
 ```{r fit}
 # the initial alignment as a 3 x 3 matrix on (row, column) = (y, x)
 A0 <- rbind(M0[2, c(2, 1, 3)], M0[1, c(2, 1, 3)], c(0, 0, 1))
@@ -285,14 +222,7 @@ names(res)
 ```
 
 `res$A` maps source coordinates (micrometers) to target coordinates (pixels) in
-**(row, column) = (y, x)** order. It started as `A0`, so it contains the initial alignment, and the
-affine part of the fit corrected it: the scale along the rows by
-`r round(100 * (res$A[1, 1] / A0[1, 1] - 1))`% and along the columns by
-`r round(100 * (res$A[2, 2] / A0[2, 2] - 1))`%, and the shift by
-`r round(abs(res$A[1, 3] - A0[1, 3]))` and `r round(abs(res$A[2, 3] - A0[2, 3]))` pixels. The initial
-alignment came from three positions read off by eye, and in the figure of the initial alignment the
-image sticks out of the cells on the right and at the bottom. The remaining differences are in the
-velocity field `v`.
+**(row, column) = (y, x)** order. It started as `A0`, so it contains the initial alignment.
 
 ```{r result}
 round(A0, 3)
@@ -325,29 +255,17 @@ ggplot(energy, aes(iteration, value, colour = term)) +
   theme_classic()
 ```
 
-`E` lies under `EM`, because the regularization term is four orders of magnitude smaller. The weights
-of the three classes (matching, background, artifact) stay at their starting values for the first 50
-iterations and are estimated from the images every 5 iterations after that. The function being
-minimized changes with them, so the energy drops from 1.8e6 to 1.1e6 right after iteration 50, and
-the values before and after that point cannot be compared. After it the energy keeps falling: to
-about 7.4e5 at iteration 100, where only the affine has been fitted, and, once the velocity field
-starts to move at iteration 101 (`diffeo_start`), to 6.6e5 at iteration 200. Over the last 70
-iterations it changes by less than 3%.
-
 ## Transforming cell coordinates
 
 `transform_points()` moves the cells themselves. Give it the cells in the pose the source image had
-when it was fitted. Here that is `source_cells`, in micrometers, and not `source_start`: the initial
-alignment is part of `res$A`, and the result is in pixels of the image. This is all the cells. The
-cells of the left half have no counterpart in the image, so nothing in the image constrains the map
-there: their positions come from the map that the right half determines.
+when it was fitted.
 
 ```{r move-cells}
 moved_cells <- transform_points(source_cells, res)
 head(moved_cells)
 ```
 
-The cells are drawn over the image before and after the fit, with the colors of the figure above.
+The cells are drawn over the image before and after the fit.
 
 ```{r cells-after, fig.width = 8, fig.height = 4.2}
 g_list <- list()
@@ -366,7 +284,3 @@ for (i in 1:2) {
 }
 g_list[[1]] + g_list[[2]] + patchwork::plot_layout(guides = "collect")
 ```
-
-The cells of the right half now follow the outline of the image. The cells of the left half continue
-into the empty area to the left of the image, and those next to the midline lie over the medial edge
-of the image.
