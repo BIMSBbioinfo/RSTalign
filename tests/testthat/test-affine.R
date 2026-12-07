@@ -50,6 +50,7 @@ test_that("apply_affine moves positions, x first, and keeps the form of the inpu
   expect_true(is.matrix(m))
   expect_equal(unname(m), cbind(moved$x, moved$y))
   expect_equal(apply_affine(cells, rbind(c(1, 0, 0), c(0, 1, 0))), cells)  # identity
+  expect_identical(nrow(apply_affine(data.frame(x = numeric(), y = numeric()), quarter)), 0L)  # no cells
 })
 
 test_that("apply_affine rejects anything but a finite 2 x 3 matrix", {
