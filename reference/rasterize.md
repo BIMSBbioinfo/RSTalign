@@ -77,13 +77,16 @@ A list with
 
 - `y`: the coordinates of the pixel rows,
 
-- `M`: the image, an array of dimensions
-  `c(length(blur), length(y), length(x))`, channels first, the first
-  image axis being the rows (`y`) as in
+- `M`: the image. With a single `blur` (one channel) a matrix of
+  dimensions `c(length(y), length(x))`, the rows being `y` as in
   [`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md).
+  With several, an array of dimensions
+  `c(length(blur), length(y), length(x))`, channels first.
 
 So `lddmm(xI = list(src$y, src$x), I = src$M, ...)` aligns an image made
-here.
+here, whichever form it has:
+[`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md)
+takes a matrix as one channel.
 
 ## Details
 
@@ -121,7 +124,11 @@ for an alignment of two sets of cells.
 file <- system.file("extdata", package = "RSTalign", mustWork = TRUE)
 cells <- read.csv(list.files(file, pattern = "S2R3[.]csv[.]gz$", full.names = TRUE))
 img <- rasterize(cells$center_x, cells$center_y, dx = 30, blur = 1.5)
-dim(img$M)                 # channels, rows (y), columns (x)
-#> [1]   1 256 336
-image(img$x, img$y, t(img$M[1, , ]), asp = 1)
+dim(img$M)                 # rows (y), columns (x)
+#> [1] 256 336
+image(img$x, img$y, t(img$M), asp = 1)
+
+multi <- rasterize(cells$center_x, cells$center_y, dx = 30, blur = c(2, 1))
+dim(multi$M)               # several blurs: channels, rows (y), columns (x)
+#> [1]   2 256 336
 ```

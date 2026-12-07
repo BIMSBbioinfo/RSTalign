@@ -52,7 +52,7 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="rstalign">RSTalign<a class="anchor" aria-label="anchor" href="#rstalign"></a>
 </h1></div>
-<p>RSTalign is an experimental R port of the C++ engine of <a href="https://github.com/JEFworks-Lab/STalign" class="external-link">STalign</a> (Clifton et al., 2023), and it is not an official STalign release. RSTalign is still under development.</p>
+<p>RSTalign is an experimental R port of the C++ engine of <a href="https://github.com/JEFworks-Lab/STalign" class="external-link">STalign</a> (Clifton et al., 2023). It is not an official STalign release, and it is still under development.</p>
 <p>If you use STalign or RSTalign, please cite the paper (<code>citation("RSTalign")</code>):</p>
 <blockquote>
 <p>Clifton K, Anant M, Aihara G, Atta L, Aimiuwu OK, Kebschull JM, Miller MI, Tward D, Fan J (2023). STalign: Alignment of spatial transcriptomics data using diffeomorphic metric mapping. <em>Nature Communications</em> 14, 8123. <a href="https://doi.org/10.1038/s41467-023-43915-7" class="external-link uri">https://doi.org/10.1038/s41467-023-43915-7</a></p>
@@ -60,38 +60,62 @@
 <div class="section level2">
 <h2 id="implementation">Implementation<a class="anchor" aria-label="anchor" href="#implementation"></a>
 </h2>
-<p>A minimal R interface (using <code>Rcpp</code>) to the C++ LDDMM engine of the Python package <a href="https://github.com/JEFworks-Lab/STalign" class="external-link">STalign</a> (CPU, float64), through Rcpp.</p>
+<p>A minimal R interface, through <code>Rcpp</code>, to the C++ LDDMM engine (CPU, float64) of the Python package <a href="https://github.com/JEFworks-Lab/STalign" class="external-link">STalign</a>:</p>
 <ul>
 <li>
-<code><a href="reference/lddmm.html">lddmm()</a></code> runs the LDDMM.</li>
-<li>The <code><a href="reference/affine_from_landmarks.html">affine_from_landmarks()</a></code> and <code><a href="reference/apply_affine.html">apply_affine()</a></code> (<code>2 x 3</code> affine matrices) functions are the tools for the initial alignment, and <code><a href="reference/landmark_affine.html">landmark_affine()</a></code> a small Shiny app in which you click matching landmarks on the two point clouds to get such a matrix.</li>
+<code><a href="reference/lddmm.html">lddmm()</a></code> runs the LDDMM. It runs both engines of STalign, chosen by the number of axes of the source: 2D image to 2D image (<code>LDDMM</code>) and 3D volume to 2D slice (<code>LDDMM_3D_to_slice</code>).</li>
 <li>
-<code>R/rasterize.R</code> and <code>src/rasterize.cpp</code> are <code><a href="reference/rasterize.html">rasterize()</a></code>, which turns a point cloud into the density image <code><a href="reference/lddmm.html">lddmm()</a></code> needs: the C++ port of <code>STalign.rasterize</code> (<code>_raster.py</code>), without the figure it draws.</li>
+<code><a href="reference/affine_from_landmarks.html">affine_from_landmarks()</a></code> and <code><a href="reference/apply_affine.html">apply_affine()</a></code> (<code>2 x 3</code> affine matrices) are the tools for the initial alignment, and <code><a href="reference/landmark_affine.html">landmark_affine()</a></code> is a small Shiny app in which you click matching landmarks on the two point clouds to get such a matrix.</li>
 <li>
-<code>src/stalign/</code> holds the engine sources, <strong>vendored</strong> (copied unmodified) from <code>STalign/_cpp/</code> of the original repository, including <code>pocketfft</code>. The source repository, the exact commit ID, and how to check or update the copy are in <a href="src/README.html"><code>src/README.md</code></a>.</li>
+<code><a href="reference/rasterize.html">rasterize()</a></code> (<code>R/rasterize.R</code> and <code>src/rasterize.cpp</code>) turns a point cloud into the density image <code><a href="reference/lddmm.html">lddmm()</a></code> needs: the C++ port of <code>STalign.rasterize</code> (<code>_raster.py</code>), without the figure it draws. A single <code>blur</code> gives a matrix (rows = <code>y</code>), several give an array with the channels first.</li>
+<li>
+<code><a href="reference/transform_points.html">transform_points()</a></code> moves the cells themselves by the fitted map, from the source to the target (<code>transform_points_source_to_target</code> of STalign), in 2D. The compiled engine does the mapping.</li>
+<li>
+<code>src/stalign/</code> holds the engine sources, <strong>vendored</strong> (copied unmodified) from <code>STalign/_cpp/</code> of the original repository, including <code>pocketfft</code>. The source repository, the exact commit ID, and how to check or update the copy are in <a href="https://github.com/BIMSBbioinfo/RSTalign/blob/main/src/README.md" class="external-link"><code>src/README.md</code></a>.</li>
 </ul>
-<p>It runs both engines: 2D image to 2D image (<code>LDDMM</code>) and 3D volume to 2D slice (<code>LDDMM_3D_to_slice</code>), chosen by the number of axes of the source.</p>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
 <p>You can install RSTalign from R-universe:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">'RSTalign'</span>, repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">'https://bimsbbioinfo.r-universe.dev'</span>, </span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">'RSTalign'</span>, repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">'https://bimsbbioinfo.r-universe.dev'</span>,</span>
 <span>                                       <span class="st">'https://cloud.r-project.org'</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>The development version of RSTalign needs a C++17 compiler (Xcode command line tools on macOS) and Rcpp.</p>
+<p>The development version is compiled when it is installed, so it needs a C++17 compiler (Xcode command line tools on macOS, Rtools on Windows) and Rcpp.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"BIMSBbioinfo/RSTalign"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
 </h2>
-<p><code><a href="reference/lddmm.html">lddmm()</a></code> has no affine pre-fit, so the source has to start in roughly the pose of the target. A rotation and a shift, or any other affine map, is written as a <code>2 x 3</code> matrix <code>[L | t]</code> acting on <code>(x, y)</code>; <code><a href="reference/apply_affine.html">apply_affine()</a></code> applies it to the cells. To get the matrix by pointing at matching structures instead of guessing an angle, <code><a href="reference/landmark_affine.html">landmark_affine()</a></code> opens a Shiny app that rasterizes the two clouds, lets you click landmark pairs (source first, then target), and returns the least-squares matrix once you press Done:</p>
+<p>The cells of the source and of the target are data frames with columns <code>x</code> and <code>y</code> (or matrices with two columns), in the same units.</p>
+<p><code><a href="reference/lddmm.html">lddmm()</a></code> has no affine pre-fit, so the source has to start in roughly the pose of the target. A rotation and a shift, or any other affine map, is written as a <code>2 x 3</code> matrix <code>[L | t]</code> acting on <code>(x, y)</code>; <code><a href="reference/apply_affine.html">apply_affine()</a></code> applies it to the cells. To get the matrix by pointing at matching structures instead of guessing an angle, <code><a href="reference/landmark_affine.html">landmark_affine()</a></code> (it needs the <code>shiny</code> package) opens a Shiny app that rasterizes the two clouds, lets you click landmark pairs (source first, then target), and returns the least-squares matrix once you press Done. The whole workflow is then:</p>
+<ol style="list-style-type: decimal">
+<li>initial alignment (using interactive Shiny application)</li>
+</ol>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://bioinformatics.mdc-berlin.de/RSTalign/">RSTalign</a></span><span class="op">)</span></span>
-<span></span>
 <span><span class="va">M0</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/landmark_affine.html">landmark_affine</a></span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">target_cells</span><span class="op">)</span>    <span class="co"># click &gt;= 3 pairs, check the overlay, Done</span></span>
-<span><span class="va">source_start</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/apply_affine.html">apply_affine</a></span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">M0</span><span class="op">)</span>       <span class="co"># then rasterize source_start as above</span></span></code></pre></div>
+<span><span class="va">source_start</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/apply_affine.html">apply_affine</a></span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">M0</span><span class="op">)</span></span></code></pre></div>
+<ol start="2" style="list-style-type: decimal">
+<li>rasterize both sets of cells into density images (here with 30 µm pixels)</li>
+</ol>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rasterize.html">rasterize</a></span><span class="op">(</span><span class="va">source_start</span><span class="op">$</span><span class="va">x</span>, <span class="va">source_start</span><span class="op">$</span><span class="va">y</span>, dx <span class="op">=</span> <span class="fl">30</span>, blur <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span>
+<span><span class="va">tgt</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rasterize.html">rasterize</a></span><span class="op">(</span><span class="va">target_cells</span><span class="op">$</span><span class="va">x</span>, <span class="va">target_cells</span><span class="op">$</span><span class="va">y</span>, dx <span class="op">=</span> <span class="fl">30</span>, blur <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span></code></pre></div>
+<ol start="3" style="list-style-type: decimal">
+<li>LDDMM: the fit holds the affine <code>A</code>, the velocity field <code>v</code> and the deformed source image <code>AI</code>
+</li>
+</ol>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/lddmm.html">lddmm</a></span><span class="op">(</span>xI <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">y</span>, <span class="va">src</span><span class="op">$</span><span class="va">x</span><span class="op">)</span>, I <span class="op">=</span> <span class="va">src</span><span class="op">$</span><span class="va">M</span>,</span>
+<span>             xJ <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">tgt</span><span class="op">$</span><span class="va">y</span>, <span class="va">tgt</span><span class="op">$</span><span class="va">x</span><span class="op">)</span>, J <span class="op">=</span> <span class="va">tgt</span><span class="op">$</span><span class="va">M</span>, niter <span class="op">=</span> <span class="fl">3000</span><span class="op">)</span></span></code></pre></div>
+<ol start="4" style="list-style-type: decimal">
+<li>move the cells by the fitted map; they must be in the pose of the image that was fitted, so <code>source_start</code> and not <code>source_cells</code>
+</li>
+</ol>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">moved_cells</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/transform_points.html">transform_points</a></span><span class="op">(</span><span class="va">source_start</span>, <span class="va">res</span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="license">

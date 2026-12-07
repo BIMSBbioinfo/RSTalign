@@ -1,34 +1,41 @@
 # Aligning two MERFISH mouse-brain sections with RSTalign
 
-This vignette aligns two real single-cell spatial datasets: coronal
-sections of the adult mouse brain from matched positions, measured by
-MERFISH. It follows the STalign tutorial “Aligning two coronal sections
-of adult mouse brain from MERFISH”, with
-[`rasterize()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/rasterize.md)
-and
-[`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md)
-in place of the Python calls. The recipe is the usual one for point
-data: rotate the source by hand into roughly the same pose, turn both
-sets of cells into density images, and let
-[`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md)
-find the remaining affine part and the nonlinear deformation.
+This vignette aligns the cells of two MERFISH datasets: coronal sections
+of the adult mouse brain from matched positions. The data are from the
+[Vizgen MERFISH mouse brain
+map](https://info.vizgen.com/mouse-brain-map). We use the second and
+third replicates of the second sample: S2R3 is the *source* and S2R2 is
+the *target*.
 
-The alignment engine is the one of
+The workflow is similar to the original [STalign
+tutorial](https://jef.works/STalign/notebooks/merfish-merfish-alignment.html)
+for these data. First, the source is moved into roughly the same pose as
+the target by an affine transformation, given as a matrix or chosen by
+clicking matching landmarks in a Shiny app. Then both sets of cells are
+rasterized into density images, and large deformation diffeomorphic
+metric mapping (LDDMM) finds the remaining affine part and the non-rigid
+deformation between the images. Finally, the fitted map is applied to
+the cells themselves.
+
+RSTalign runs the alignment engine of
 [STalign](https://github.com/JEFworks-Lab/STalign) (Clifton et al.,
-2023, *Nature Communications*, <doi:10.1038/s41467-023-43915-7>), which
-RSTalign makes available from R. If you use it, please cite that paper
-(`citation("RSTalign")`).
-
-## The data
-
-The two tables are in the package’s `inst/extdata` folder. Each has one
-row per cell, with its position (`center_x`, `center_y`) and a few other
-columns that alignment does not use. We take the positions only. They
-are in micrometers.
+2023, *Nature Communications*, <doi:10.1038/s41467-023-43915-7>) from R.
+If you use it, please cite that paper (`citation("RSTalign")`).
 
 ``` r
 
+library(ggplot2)
+library(patchwork)
 library(RSTalign)
+```
+
+## MERFISH data
+
+We read the `x` and `y` coordinates of the cells, which are in
+micrometers. The other columns of the tables are not needed for the
+alignment.
+
+``` r
 
 read_cells <- function(file) {
   d <- read.csv(system.file("extdata", file, package = "RSTalign"))
@@ -36,150 +43,88 @@ read_cells <- function(file) {
 }
 source_cells <- read_cells("datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate3_cell_metadata_S2R3.csv.gz")
 target_cells <- read_cells("datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate2_cell_metadata_S2R2.csv.gz")
-
-# replicate 3 is the source, replicate 2 the target
-c(source = nrow(source_cells), target = nrow(target_cells))
-#> source target 
-#>  85958  84172
-rbind(source = colMeans(source_cells), target = colMeans(target_cells))
-#>               x        y
-#> source 5144.960 3901.513
-#> target 4991.189 5282.806
+head(source_cells)
+#>          x        y
+#> 1 617.9166 2666.520
+#> 2 596.8080 2763.450
+#> 3 578.8800 2748.978
+#> 4 572.6160 2766.690
+#> 5 608.3640 2687.418
+#> 6 597.2940 2719.332
+head(target_cells)
+#>         x        y
+#> 1 594.918 5628.150
+#> 2 576.450 5762.286
+#> 3 564.462 5721.624
+#> 4 538.164 5605.476
+#> 5 610.362 5652.936
+#> 6 547.668 5647.536
 ```
+
+The two sections show the same structures (the outline of the cortex,
+and the paired structure near the middle), but the target is rotated and
+bent. No rigid motion will align them, which is why the non-rigid
+alignment of
+[`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md)
+is needed. The source is drawn in red and the target in green.
 
 ``` r
 
-red   <- rgb(0.85, 0.10, 0.45, 0.30)
-green <- rgb(0.10, 0.65, 0.25, 0.30)
-
-# the two clouds on one set of axes (y up, as in the data)
-overlay_points <- function(a, b, main, xlim = range(a$x, b$x), ylim = range(a$y, b$y)) {
-  plot(NA, xlim = xlim, ylim = ylim, asp = 1, xlab = "x (µm)", ylab = "y (µm)", main = main)
-  points(a$x, a$y, pch = ".", col = red)
-  points(b$x, b$y, pch = ".", col = green)
-}
-both_x <- range(source_cells$x, target_cells$x)
-both_y <- range(source_cells$y, target_cells$y)
-par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
-overlay_points(source_cells, source_cells[0, ], "Source (replicate 3)", both_x, both_y)
-overlay_points(target_cells[0, ], target_cells, "Target (replicate 2)", both_x, both_y)
-overlay_points(source_cells, target_cells, "Both, as measured", both_x, both_y)
+ggplot() +
+  geom_point(aes(x, y, colour = "Source"), data = source_cells, shape = ".", alpha = 0.5) +
+  geom_point(aes(x, y, colour = "Target"), data = target_cells, shape = ".", alpha = 0.5) +
+  scale_colour_manual(
+    name   = NULL,
+    values = c(Source = "red", Target = "green"),
+    breaks = c("Target", "Source")
+  ) +
+  guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
+  coord_equal() +
+  labs(title = "Cells as measured", x = "x (µm)", y = "y (µm)") +
+  theme_classic()
 ```
 
 ![](lddmm-merfish_files/figure-html/raw-points-1.png)
 
-The two sections show the same structures (the outline of the cortex,
-and the paired structure near the middle), but the target is rotated and
-bent: no rigid motion will align them, which is why the nonlinear part
-of
-[`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md)
-is needed.
-
-## A rough initial alignment
+## The initial alignment
 
 [`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md)
-refines an alignment by gradient descent, so it needs to start from
-roughly the right pose. RSTalign has no automatic pre-fit, so we do this
-step by hand, as the STalign tutorial does: rotate the source clockwise
-about its center, then move its center onto the center of the target.
+refines an alignment by gradient descent, so the source has to start in
+roughly the pose of the target. RSTalign does not find this start
+automatically. You give it as an affine transformation, a `2 x 3` matrix
+`M = [L | t]` that takes a position `(x, y)` to `L %*% c(x, y) + t`, for
+example one found by selecting matching landmarks in the two sections.
 
-### The start pose as a 2 x 3 matrix
-
-A rotation plus a shift is an affine map, and the natural way to write
-one down is a `2 x 3` matrix `M = [L | t]`, which takes a position
-`(x, y)` to `L %*% c(x, y) + t`. That is what
-[`apply_affine()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/apply_affine.md)
-takes, and what
-[`affine_from_landmarks()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/affine_from_landmarks.md)
-and the app described below return. Here `L` is the clockwise rotation,
-and `t` is chosen so that the centroid of the source lands on the
-centroid of the target:
-
-``` r
-
-# the 2 x 3 matrix that rotates clockwise by `degrees` about the centroid of `from` and moves that
-# centroid onto the centroid of `to`:  L = rotation,  t = centroid(to) - L %*% centroid(from)
-rotation_affine <- function(degrees, from, to) {
-  th <- -degrees * pi / 180
-  L <- matrix(c(cos(th), sin(th), -sin(th), cos(th)), 2)
-  unname(cbind(L, colMeans(to) - as.vector(L %*% colMeans(from))))
-}
-
-M0 <- rotation_affine(45, source_cells, target_cells)
-round(M0, 3)
-#>        [,1]  [,2]      [,3]
-#> [1,]  0.707 0.707 -1405.633
-#> [2,] -0.707 0.707  6162.055
-```
-
-The first two columns are the rotation (cosine 0.707 on the diagonal),
-the last is the shift in micrometers. The matrix is applied to the cells
-with
-[`apply_affine()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/apply_affine.md),
-which keeps any other columns of a data frame and returns the moved `x`
-and `y`:
-
-``` r
-
-source_start <- apply_affine(source_cells, M0)
-rbind(source = colMeans(source_start), target = colMeans(target_cells))  # same centroid now
-#>               x        y
-#> source 4991.189 5282.806
-#> target 4991.189 5282.806
-```
-
-The angle is found by eye. Three candidates are shown below, and 45
-degrees, the tutorial’s choice, looks best of the three: it leaves the
-least tissue of the source sticking out.
-
-``` r
-
-par(mfrow = c(1, 3), mar = c(4, 4, 2, 1))
-for (degrees in c(35, 45, 55)) {
-  overlay_points(apply_affine(source_cells, rotation_affine(degrees, source_cells, target_cells)),
-                 target_cells, paste("Rotated by", degrees, "degrees"))
-}
-```
-
-![](lddmm-merfish_files/figure-html/rotate-1.png)
-
-This `M0` is **not** the matrix `res$A` that
-[`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md)
-returns later. `M0` is `2 x 3`, acts on cells in `(x, y)` order and is
-applied before the images are made. `res$A` is `3 x 3`, acts on the
-image coordinates in `(row, column) = (y, x)` order and is what remains
-to be found after `M0`.
-
-## Choosing the start pose by landmarks
-
-Trying angles by eye, as above, only gets you so far. It is often easier
-to point at a few structures that are in both sections.
 [`landmark_affine()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/landmark_affine.md)
-opens a small Shiny app for that (it needs the `shiny` package, which is
-only suggested). It rasterizes the two sets of cells with
-[`rasterize()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/rasterize.md)
-(at a coarser default pixel size than below, which `dx` changes) and
-shows the two images side by side. You click a structure on the source,
-then the same structure on the target, and repeat. From the third pair
-on, the app fits the affine map through the pairs by least squares and
-shows the moved source over the target in a third panel (white where
-they agree), together with the matrix and the error left at each
-landmark. When the overlay looks right, press **Done**.
+opens an interactive Shiny app for this. It rasterizes the two sets of
+cells with
+[`rasterize()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/rasterize.md),
+for display only (the pixel size defaults to about 1/250 of the largest
+extent, and `dx` changes it), and shows the two images side by side. You
+click a structure on the source, then the same structure on the target,
+and repeat. From the third pair on, the app fits the affine map through
+the pairs by least squares and shows the moved source over the target in
+a third panel (white where they agree), together with the matrix and the
+error left at each landmark. When the overlay looks right, press
+**Done**.
 
 ``` r
 
-# opens the app in your browser; returns the 2 x 3 matrix when you press Done
+# opens the app in your browser and returns the 2 x 3 matrix when you press Done
 M0 <- landmark_affine(source_cells, target_cells)
+```
 
-# used exactly like the hand-made matrix above
+![](../inst/images/shinyapp.png)
+
+The resulting affine transformation matrix `M0` is used to perform the
+initial alignment of cell coordinates.
+
+``` r
+
+# move the source cells with it
 source_start <- apply_affine(source_cells, M0)
 ```
 
-The matrix is also printed to the console as code that you can paste
-into a script, so the alignment can be repeated without opening the app.
-Use at least 3 pairs that do not lie on a line; more pairs average out
-the error of each click, which is about one screen pixel (a few tens of
-micrometers at the default pixel size).
 [`affine_from_landmarks()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/affine_from_landmarks.md)
 does the same fit from landmark coordinates that you already have, for
 example from another tool:
@@ -189,68 +134,107 @@ example from another tool:
 # three cells of the source and where M0 puts them: the matrix is recovered from the pairs
 pick <- c(1000, 5000, 9000)
 all.equal(affine_from_landmarks(source_cells[pick, ], source_start[pick, ]), M0)
-#> [1] TRUE
 ```
 
-## From cells to images
+The app is interactive, so here we use a fixed start instead, the choice
+of the STalign tutorial: a clockwise rotation by 45 degrees, followed by
+the shift that puts the centroid of the source on the centroid of the
+target. The first two columns of `M0` are the rotation, and the last is
+the shift in micrometers.
 
+``` r
+
+s <- sqrt(2) / 2
+L <- matrix(c( s, s,
+              -s, s), nrow = 2, byrow = TRUE)
+shift <- colMeans(target_cells) - as.vector(L %*% colMeans(source_cells))
+M0 <- unname(cbind(L, shift))
+round(M0, 3)
+#>        [,1]  [,2]      [,3]
+#> [1,]  0.707 0.707 -1405.633
+#> [2,] -0.707 0.707  6162.055
+
+source_start <- apply_affine(source_cells, M0)
+```
+
+``` r
+
+ggplot() +
+  geom_point(aes(x, y, colour = "Source"), data = source_start, shape = ".", alpha = 0.5) +
+  geom_point(aes(x, y, colour = "Target"), data = target_cells, shape = ".", alpha = 0.5) +
+  scale_colour_manual(
+    name   = NULL,
+    values = c(Source = "red", Target = "green"),
+    breaks = c("Target", "Source")
+  ) +
+  guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
+  coord_equal() +
+  labs(title = "Cells after the initial alignment", x = "x (µm)", y = "y (µm)") +
+  theme_classic()
+```
+
+![](lddmm-merfish_files/figure-html/affine-points-1.png)
+
+## Rasterizing cell coordinates
+
+To run LDDMM, we first turn the cell coordinates into images.
 [`rasterize()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/rasterize.md)
-turns each cloud into a density image, with 30 µm pixels and a Gaussian
-kernel of `blur = 1.5` pixels (so a standard deviation of 3 pixels, 90
-µm), the values of the STalign tutorial. Each cloud gets its own grid,
-and the result is a list with the pixel coordinates `x` (columns) and
-`y` (rows) and the image `M`, channels first, whose first image axis is
-the row axis (`y`). That is the layout
+turns each cloud into a density image with 30 µm pixels. Each cell adds
+a Gaussian kernel of `blur = 1.5` pixels, so its standard deviation is 3
+pixels (90 µm). The result is a list with the coordinates of the pixel
+columns (`x`) and rows (`y`), and the image `M`, a matrix with one row
+per `y`. That is the layout
 [`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md)
-takes.
+takes. Each cloud gets its own grid.
 
 ``` r
 
 src <- rasterize(source_start$x, source_start$y, dx = 30, blur = 1.5)
 tgt <- rasterize(target_cells$x, target_cells$y, dx = 30, blur = 1.5)
-rbind(source = dim(src$M)[2:3], target = dim(tgt$M)[2:3])  # rows (y) and columns (x) of each image
-#>        [,1] [,2]
-#> source  323  345
-#> target  342  326
-range(src$M)
-#> [1] 0.000000 4.004951
-```
 
-We do not rescale the images. Each cell adds a total of 1, so the values
-are cells per pixel (at most about 4 here), which is a scale the default
-step sizes of
-[`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md)
-cope with.
+# visualize rasterized cells
+img_src <- src$M/max(src$M)
+img_tgt <- tgt$M/max(src$M)
 
-``` r
-
-pal <- colorRampPalette(c("white", "navy"))(64)
-xlim <- range(src$x, tgt$x); ylim <- range(src$y, tgt$y)
-show_image <- function(r, main) {
-  image(r$x, r$y, t(r$M[1, , ]), col = pal, asp = 1, xlim = xlim, ylim = ylim,
-        xlab = "x (µm)", ylab = "y (µm)", main = main)
+raster <- function(M, x = NULL, y = NULL){
+  x <- seq_len(ncol(M)); y <- seq_len(nrow(M))
+  data.frame(x = rep(x, each = length(y)), 
+             y = rep(y, times = length(x)),
+             value = as.vector(M)) 
 }
-par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
-show_image(src, "Source image (rotated)")
-show_image(tgt, "Target image")
+
+g_list <- list()
+img_list <- list(img_src, img_tgt)
+for(i in 1:2){
+  g_list[[i]] <- ggplot(raster(img_list[[i]]), ggplot2::aes(x, y, fill = value)) +
+  geom_raster() +
+  scale_fill_gradient(low = "black", high = "white", limits = c(0, 1),
+                                 oob = scales::squish) +
+  coord_fixed(expand = FALSE) + 
+  theme(legend.position = "none") + 
+  labs(title = title, x = "x (µm)", y = "y (µm)")
+}
+g_list[[1]] <- g_list[[1]] + labs(title = "Source (after the initial alignment)", x = "x (µm)", y = "y (µm)")
+g_list[[2]] <- g_list[[2]] + labs(title = "Target", x = "x (µm)", y = "y (µm)")
+patchwork::wrap_plots(g_list)
 ```
 
-![](lddmm-merfish_files/figure-html/images-1.png)
+![](lddmm-merfish_files/figure-html/rasterize-1.png)
 
-## Aligning
+## LDDMM Alignment
 
 We only set the number of iterations. Every other argument keeps its
-default, so this also shows that the defaults work on data at this scale
-(micrometers, cells per pixel). The STalign tutorial runs 10000
-iterations with a smaller velocity step (`epV = 50`); with the larger
-default step the fit settles in about 3000 (the energy plot at the end
+default, which also shows that the defaults work for data at this scale
+(micrometers, cells per pixel). The STalign tutorial runs 10,000
+iterations with a smaller velocity step (`epV = 50`). With the larger
+default step the fit settles after about 3,000 (the energy plot below
 shows it).
 
 ``` r
 
 res <- lddmm(
-  xI = list(src$y, src$x), I = src$M,   # source: rows = y, columns = x
-  xJ = list(tgt$y, tgt$x), J = tgt$M,   # target, on its own grid
+  xI = list(src$y, src$x), I = src$M,  
+  xJ = list(tgt$y, tgt$x), J = tgt$M,  
   niter = 3000,
   num_threads = 2
 )
@@ -258,88 +242,12 @@ names(res)
 #> [1] "A"     "v"     "xv"    "WM"    "WB"    "WA"    "AI"    "fAI"   "Esave"
 ```
 
-`res$AI` is the deformed source on the target’s grid, channels first.
-
-## Before and after
-
-The top row overlays the images: the source in magenta, the target in
-green, white where they agree. The bottom row shows the target’s cells
-(green dots) over the source image, before and after. “Before” is the
-source after the rotation above and before
-[`lddmm()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/lddmm.md).
-It needs a lookup onto the target’s grid for the picture (the “after”
-image is already on it).
-
-``` r
-
-# the image `img` (on the grid `from`, a list with x and y) looked up at the pixels of `to`
-on_grid <- function(img, from, to) {
-  i <- round((to$y - from$y[1]) / (from$y[2] - from$y[1])) + 1
-  j <- round((to$x - from$x[1]) / (from$x[2] - from$x[1])) + 1
-  out <- matrix(0, length(to$y), length(to$x))
-  ok_i <- i >= 1 & i <= length(from$y); ok_j <- j >= 1 & j <= length(from$x)
-  out[ok_i, ok_j] <- img[i[ok_i], j[ok_j]]
-  out
-}
-
-I0 <- on_grid(src$M[1, , ], src, tgt)   # source on the target grid, before lddmm()
-AI <- res$AI[1, , ]                     # deformed source, after
-J  <- tgt$M[1, , ]                      # target
-
-scale01 <- function(M) pmin(M / quantile(M, 0.995), 1)
-
-# source image in magenta (and target in green) on black, drawn on the grid `g`; optionally the
-# target cells on top
-plot_overlay <- function(s, t = NULL, g, main, cells = NULL) {
-  dx <- g$x[2] - g$x[1]; dy <- g$y[2] - g$y[1]
-  plot(NA, xlim = range(g$x), ylim = range(g$y), asp = 1, xlab = "x (µm)", ylab = "y (µm)",
-       main = main)
-  s <- scale01(s)
-  t <- if (is.null(t)) 0 * s else scale01(t)
-  cols <- matrix(rgb(s, t, s), nrow(s))
-  # rasterImage draws row 1 at the top, our row 1 is the smallest y: flip
-  rasterImage(as.raster(cols[nrow(cols):1, ]), min(g$x) - dx / 2, min(g$y) - dy / 2,
-              max(g$x) + dx / 2, max(g$y) + dy / 2, interpolate = FALSE)
-  if (!is.null(cells)) points(cells$x, cells$y, pch = ".", col = rgb(0.2, 1, 0.4, 0.15))
-}
-
-par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
-plot_overlay(I0, J, tgt, "Before: source (magenta) + target (green)")
-plot_overlay(AI, J, tgt, "After: deformed source + target")
-plot_overlay(I0, NULL, tgt, "Before: target cells on the source", cells = target_cells)
-plot_overlay(AI, NULL, tgt, "After: target cells on the deformed source", cells = target_cells)
-```
-
-![](lddmm-merfish_files/figure-html/before-after-1.png)
-
-The outline of the section now follows the target’s, including the upper
-right edge where the source stuck out, and the structure in the middle
-lines up. Some mismatch is left, mostly where one section contains
-tissue or cells that the other lacks. These are two separate tissue
-sections, not one section measured twice, so a perfect match is not
-possible.
-
-In numbers, over the pixels of the target image:
-
-``` r
-
-rmse <- function(a, b) sqrt(mean((a - b)^2))
-rbind(
-  before = c(rmse = rmse(I0, J), correlation = cor(as.vector(I0), as.vector(J))),
-  after  = c(rmse = rmse(AI, J), correlation = cor(as.vector(AI), as.vector(J)))
-)
-#>             rmse correlation
-#> before 0.4350248   0.8525587
-#> after  0.2000637   0.9726930
-```
-
-## What was found
-
 `res$A` maps source coordinates to target coordinates in **(row, column)
-= (y, x)** order, and applies to the *rotated* source. Because we
-rotated by hand first, it is nearly the identity: a shift of a few
-micrometers and a change of under 1% in the linear part. The deformation
-that bends one section onto the other is in the velocity field `v`.
+= (y, x)** order, and acts on the initially aligned source
+(`source_start`). Because we aligned by hand first, it is nearly the
+identity: a shift of a few micrometers and a change of under 1% in the
+linear part. The deformation that bends one section onto the other is in
+the velocity field `v`.
 
 ``` r
 
@@ -348,13 +256,50 @@ round(res$A, 3)
 #> [1,] 1.001 -0.005 -6.290
 #> [2,] 0.002  1.002  4.215
 #> [3,] 0.000  0.000  1.000
-dim(res$v)                          # time steps, rows, columns of the velocity grid, (y, x)
+
+# time steps, rows, columns of the velocity grid, (y, x)
+dim(res$v)                         
 #> [1]  3 78 83  2
-round(max(sqrt(res$v[, , , 1]^2 + res$v[, , , 2]^2))) # largest velocity (µm per unit time)
+
+# largest velocity (µm per unit time)
+round(max(sqrt(res$v[, , , 1]^2 + res$v[, , , 2]^2))) 
 #> [1] 842
 ```
 
-## Moving the cells
+`res$AI` is the deformed source on the target’s grid, a matrix with one
+row per `y` like the images above. The figure compares it with the
+target on the same scale as above. The right panel shows their
+difference: red where the deformed source has more cells per pixel than
+the target, blue where it has fewer.
+
+## Convergence
+
+`Esave` holds the energy of every iteration: the total `E`, the matching
+term `EM` and the regularization term `ER`. The fit has settled when the
+curves are flat. If they are still falling, raise `niter`.
+
+``` r
+
+energy <- data.frame(iteration = rep(seq_len(nrow(res$Esave)), 3),
+                     term = rep(c("E", "EM", "ER"), each = nrow(res$Esave)),
+                     value = as.vector(res$Esave[, c("E", "EM", "ER")]))
+
+# ER is exactly 0 at the first iteration, where v is still 0
+energy <- energy[energy$value > 0, ]  
+
+ggplot(energy, aes(iteration, value, colour = term)) +
+  geom_line(linewidth = 0.8) +
+  scale_y_log10() +
+  scale_colour_manual(name = NULL,
+                      values = c(E = "black", EM = "firebrick", ER = "steelblue"),
+                      labels = c(E = "E (total)", EM = "EM (matching)", ER = "ER (regularization)")) +
+  labs(x = "iteration", y = "energy") +
+  theme_classic()
+```
+
+![](lddmm-merfish_files/figure-html/energy-1.png)
+
+## Transforming cell coordinates
 
 The images were the means of finding the map.
 [`transform_points()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/transform_points.md)
@@ -376,48 +321,40 @@ head(moved_cells)
 #> 4 1163.766 8036.919
 #> 5 1152.576 7959.663
 #> 6 1159.881 7988.879
-
-# how far the cells moved, in micrometers
-moved_by <- sqrt((moved_cells$x - source_start$x)^2 + (moved_cells$y - source_start$y)^2)
-round(summary(moved_by))
-#>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>       2     192     294     291     381     810
 ```
 
-The source cells (magenta) are drawn over the target cells (green)
-before and after:
+The source cells (red) are drawn over the target cells (green) before
+and after, on the same axes:
 
 ``` r
 
-par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
-overlay_points(source_start, target_cells, "Before: rotated source cells", both_x, both_y)
-overlay_points(moved_cells, target_cells, "After: moved source cells", both_x, both_y)
+g_list <- list()
+data_list <- list(source_start, moved_cells)
+for(i in 1:2){
+  g_list[[i]] <- ggplot() +
+  geom_point(aes(x, y, colour = "Source"), data = data_list[[i]], shape = ".", alpha = 0.5) +
+  geom_point(aes(x, y, colour = "Target"), data = target_cells, shape = ".", alpha = 0.5) +
+  scale_colour_manual(
+    name   = NULL,
+    values = c(Source = "red", Target = "green"),
+    breaks = c("Target", "Source")
+  ) +
+  guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
+  coord_equal() +
+  labs(title = "Source (after LDDMM alignment)", x = "x (µm)", y = "y (µm)") +
+  theme_classic()
+}
+g_list[[1]] <- g_list[[1]] + labs(title = "Source (after initial alignment)", x = "x (µm)", y = "y (µm)")
+g_list[[2]] <- g_list[[2]] + labs(title = "Source (after LDDMM alignment)", x = "x (µm)", y = "y (µm)")
+g_list[[1]] + g_list[[2]] + patchwork::plot_layout(guides = "collect")
 ```
 
 ![](lddmm-merfish_files/figure-html/cells-after-1.png)
 
-## Convergence
-
-`Esave` holds the energy of every iteration: the total `E`, the matching
-term `EM` and the regularization term `ER`. The fit has settled when the
-curve is flat; if it is still falling, raise `niter`.
-
-``` r
-
-energy <- res$Esave[, c("E", "EM", "ER")]
-energy[energy <= 0] <- NA  # ER is exactly 0 at the first iteration, where v is still 0
-par(mar = c(4, 4, 1, 1))
-matplot(energy, type = "l", lty = 1, lwd = 2, log = "y",
-        col = c("black", "firebrick", "steelblue"), xlab = "iteration", ylab = "energy")
-legend("right", c("E", "EM", "ER"), col = c("black", "firebrick", "steelblue"), lwd = 2, bty = "n")
-```
-
-![](lddmm-merfish_files/figure-html/energy-1.png)
-
-## What is not covered
+## Limitations
 
 [`transform_points()`](http://bioinformatics.mdc-berlin.de/RSTalign/reference/transform_points.md)
 moves cells from the source to the target. It has no backward direction
 (target to source), and it works on 2D fits only. There is also no
-ground truth for these data, so the quality is judged from the overlays
-and the image difference above.
+ground truth for these data, so the quality of the alignment is judged
+from the overlays and the image difference above.

@@ -62,306 +62,256 @@
 
     
     
-<p>This vignette aligns two real single-cell spatial datasets: coronal
-sections of the adult mouse brain from matched positions, measured by
-MERFISH. It follows the STalign tutorial “Aligning two coronal sections
-of adult mouse brain from MERFISH”, with <code><a href="../reference/rasterize.html">rasterize()</a></code> and
-<code><a href="../reference/lddmm.html">lddmm()</a></code> in place of the Python calls. The recipe is the
-usual one for point data: rotate the source by hand into roughly the
-same pose, turn both sets of cells into density images, and let
-<code><a href="../reference/lddmm.html">lddmm()</a></code> find the remaining affine part and the nonlinear
-deformation.</p>
-<p>The alignment engine is the one of <a href="https://github.com/JEFworks-Lab/STalign" class="external-link">STalign</a> (Clifton et
-al., 2023, <em>Nature Communications</em>, <a href="doi:10.1038/s41467-023-43915-7" class="uri">doi:10.1038/s41467-023-43915-7</a>), which RSTalign makes
-available from R. If you use it, please cite that paper
-(<code>citation("RSTalign")</code>).</p>
-<div class="section level2">
-<h2 id="the-data">The data<a class="anchor" aria-label="anchor" href="#the-data"></a>
-</h2>
-<p>The two tables are in the package’s <code>inst/extdata</code> folder.
-Each has one row per cell, with its position (<code>center_x</code>,
-<code>center_y</code>) and a few other columns that alignment does not
-use. We take the positions only. They are in micrometers.</p>
+<p>This vignette aligns the cells of two MERFISH datasets: coronal
+sections of the adult mouse brain from matched positions. The data are
+from the <a href="https://info.vizgen.com/mouse-brain-map" class="external-link">Vizgen
+MERFISH mouse brain map</a>. We use the second and third replicates of
+the second sample: S2R3 is the <em>source</em> and S2R2 is the
+<em>target</em>.</p>
+<p>The workflow is similar to the original <a href="https://jef.works/STalign/notebooks/merfish-merfish-alignment.html" class="external-link">STalign
+tutorial</a> for these data. First, the source is moved into roughly the
+same pose as the target by an affine transformation, given as a matrix
+or chosen by clicking matching landmarks in a Shiny app. Then both sets
+of cells are rasterized into density images, and large deformation
+diffeomorphic metric mapping (LDDMM) finds the remaining affine part and
+the non-rigid deformation between the images. Finally, the fitted map is
+applied to the cells themselves.</p>
+<p>RSTalign runs the alignment engine of <a href="https://github.com/JEFworks-Lab/STalign" class="external-link">STalign</a> (Clifton et
+al., 2023, <em>Nature Communications</em>, <a href="doi:10.1038/s41467-023-43915-7" class="uri">doi:10.1038/s41467-023-43915-7</a>) from R. If you use it,
+please cite that paper (<code>citation("RSTalign")</code>).</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://bioinformatics.mdc-berlin.de/RSTalign/">RSTalign</a></span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">read_cells</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">file</span><span class="op">)</span> <span class="op">{</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://patchwork.data-imaginist.com" class="external-link">patchwork</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="http://bioinformatics.mdc-berlin.de/RSTalign/">RSTalign</a></span><span class="op">)</span></span></code></pre></div>
+<div class="section level2">
+<h2 id="merfish-data">MERFISH data<a class="anchor" aria-label="anchor" href="#merfish-data"></a>
+</h2>
+<p>We read the <code>x</code> and <code>y</code> coordinates of the
+cells, which are in micrometers. The other columns of the tables are not
+needed for the alignment.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">read_cells</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">file</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="va">file</span>, package <span class="op">=</span> <span class="st">"RSTalign"</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">d</span><span class="op">$</span><span class="va">center_x</span>, y <span class="op">=</span> <span class="va">d</span><span class="op">$</span><span class="va">center_y</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span><span class="va">source_cells</span> <span class="op">&lt;-</span> <span class="fu">read_cells</span><span class="op">(</span><span class="st">"datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate3_cell_metadata_S2R3.csv.gz"</span><span class="op">)</span></span>
 <span><span class="va">target_cells</span> <span class="op">&lt;-</span> <span class="fu">read_cells</span><span class="op">(</span><span class="st">"datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate2_cell_metadata_S2R2.csv.gz"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># replicate 3 is the source, replicate 2 the target</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>source <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">source_cells</span><span class="op">)</span>, target <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">target_cells</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; source target </span></span>
-<span><span class="co">#&gt;  85958  84172</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>source <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">source_cells</span><span class="op">)</span>, target <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">target_cells</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;               x        y</span></span>
-<span><span class="co">#&gt; source 5144.960 3901.513</span></span>
-<span><span class="co">#&gt; target 4991.189 5282.806</span></span></code></pre></div>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">red</span>   <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/grDevices/rgb.html" class="external-link">rgb</a></span><span class="op">(</span><span class="fl">0.85</span>, <span class="fl">0.10</span>, <span class="fl">0.45</span>, <span class="fl">0.30</span><span class="op">)</span></span>
-<span><span class="va">green</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/grDevices/rgb.html" class="external-link">rgb</a></span><span class="op">(</span><span class="fl">0.10</span>, <span class="fl">0.65</span>, <span class="fl">0.25</span>, <span class="fl">0.30</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># the two clouds on one set of axes (y up, as in the data)</span></span>
-<span><span class="va">overlay_points</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">a</span>, <span class="va">b</span>, <span class="va">main</span>, <span class="va">xlim</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">a</span><span class="op">$</span><span class="va">x</span>, <span class="va">b</span><span class="op">$</span><span class="va">x</span><span class="op">)</span>, <span class="va">ylim</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">a</span><span class="op">$</span><span class="va">y</span>, <span class="va">b</span><span class="op">$</span><span class="va">y</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="cn">NA</span>, xlim <span class="op">=</span> <span class="va">xlim</span>, ylim <span class="op">=</span> <span class="va">ylim</span>, asp <span class="op">=</span> <span class="fl">1</span>, xlab <span class="op">=</span> <span class="st">"x (µm)"</span>, ylab <span class="op">=</span> <span class="st">"y (µm)"</span>, main <span class="op">=</span> <span class="va">main</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/points.html" class="external-link">points</a></span><span class="op">(</span><span class="va">a</span><span class="op">$</span><span class="va">x</span>, <span class="va">a</span><span class="op">$</span><span class="va">y</span>, pch <span class="op">=</span> <span class="st">"."</span>, col <span class="op">=</span> <span class="va">red</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/points.html" class="external-link">points</a></span><span class="op">(</span><span class="va">b</span><span class="op">$</span><span class="va">x</span>, <span class="va">b</span><span class="op">$</span><span class="va">y</span>, pch <span class="op">=</span> <span class="st">"."</span>, col <span class="op">=</span> <span class="va">green</span><span class="op">)</span></span>
-<span><span class="op">}</span></span>
-<span><span class="va">both_x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">source_cells</span><span class="op">$</span><span class="va">x</span>, <span class="va">target_cells</span><span class="op">$</span><span class="va">x</span><span class="op">)</span></span>
-<span><span class="va">both_y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">source_cells</span><span class="op">$</span><span class="va">y</span>, <span class="va">target_cells</span><span class="op">$</span><span class="va">y</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">overlay_points</span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">source_cells</span><span class="op">[</span><span class="fl">0</span>, <span class="op">]</span>, <span class="st">"Source (replicate 3)"</span>, <span class="va">both_x</span>, <span class="va">both_y</span><span class="op">)</span></span>
-<span><span class="fu">overlay_points</span><span class="op">(</span><span class="va">target_cells</span><span class="op">[</span><span class="fl">0</span>, <span class="op">]</span>, <span class="va">target_cells</span>, <span class="st">"Target (replicate 2)"</span>, <span class="va">both_x</span>, <span class="va">both_y</span><span class="op">)</span></span>
-<span><span class="fu">overlay_points</span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">target_cells</span>, <span class="st">"Both, as measured"</span>, <span class="va">both_x</span>, <span class="va">both_y</span><span class="op">)</span></span></code></pre></div>
-<p><img src="lddmm-merfish_files/figure-html/raw-points-1.png" class="r-plt" alt="" width="990" style="display: block; margin: auto;"></p>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">source_cells</span><span class="op">)</span></span>
+<span><span class="co">#&gt;          x        y</span></span>
+<span><span class="co">#&gt; 1 617.9166 2666.520</span></span>
+<span><span class="co">#&gt; 2 596.8080 2763.450</span></span>
+<span><span class="co">#&gt; 3 578.8800 2748.978</span></span>
+<span><span class="co">#&gt; 4 572.6160 2766.690</span></span>
+<span><span class="co">#&gt; 5 608.3640 2687.418</span></span>
+<span><span class="co">#&gt; 6 597.2940 2719.332</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">target_cells</span><span class="op">)</span></span>
+<span><span class="co">#&gt;         x        y</span></span>
+<span><span class="co">#&gt; 1 594.918 5628.150</span></span>
+<span><span class="co">#&gt; 2 576.450 5762.286</span></span>
+<span><span class="co">#&gt; 3 564.462 5721.624</span></span>
+<span><span class="co">#&gt; 4 538.164 5605.476</span></span>
+<span><span class="co">#&gt; 5 610.362 5652.936</span></span>
+<span><span class="co">#&gt; 6 547.668 5647.536</span></span></code></pre></div>
 <p>The two sections show the same structures (the outline of the cortex,
 and the paired structure near the middle), but the target is rotated and
-bent: no rigid motion will align them, which is why the nonlinear part
-of <code><a href="../reference/lddmm.html">lddmm()</a></code> is needed.</p>
+bent. No rigid motion will align them, which is why the non-rigid
+alignment of <code><a href="../reference/lddmm.html">lddmm()</a></code> is needed. The source is drawn in red
+and the target in green.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, colour <span class="op">=</span> <span class="st">"Source"</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">source_cells</span>, shape <span class="op">=</span> <span class="st">"."</span>, alpha <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, colour <span class="op">=</span> <span class="st">"Target"</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">target_cells</span>, shape <span class="op">=</span> <span class="st">"."</span>, alpha <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_colour_manual</a></span><span class="op">(</span></span>
+<span>    name   <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>    values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>Source <span class="op">=</span> <span class="st">"red"</span>, Target <span class="op">=</span> <span class="st">"green"</span><span class="op">)</span>,</span>
+<span>    breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Target"</span>, <span class="st">"Source"</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guides.html" class="external-link">guides</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guide_legend.html" class="external-link">guide_legend</a></span><span class="op">(</span>override.aes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>shape <span class="op">=</span> <span class="fl">16</span>, size <span class="op">=</span> <span class="fl">3</span>, alpha <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_fixed.html" class="external-link">coord_equal</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Cells as measured"</span>, x <span class="op">=</span> <span class="st">"x (µm)"</span>, y <span class="op">=</span> <span class="st">"y (µm)"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_classic</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p><img src="lddmm-merfish_files/figure-html/raw-points-1.png" class="r-plt" alt="" width="550" style="display: block; margin: auto;"></p>
 </div>
 <div class="section level2">
-<h2 id="a-rough-initial-alignment">A rough initial alignment<a class="anchor" aria-label="anchor" href="#a-rough-initial-alignment"></a>
+<h2 id="the-initial-alignment">The initial alignment<a class="anchor" aria-label="anchor" href="#the-initial-alignment"></a>
 </h2>
-<p><code><a href="../reference/lddmm.html">lddmm()</a></code> refines an alignment by gradient descent, so it
-needs to start from roughly the right pose. RSTalign has no automatic
-pre-fit, so we do this step by hand, as the STalign tutorial does:
-rotate the source clockwise about its center, then move its center onto
-the center of the target.</p>
-<div class="section level3">
-<h3 id="the-start-pose-as-a-2-x-3-matrix">The start pose as a 2 x 3 matrix<a class="anchor" aria-label="anchor" href="#the-start-pose-as-a-2-x-3-matrix"></a>
-</h3>
-<p>A rotation plus a shift is an affine map, and the natural way to
-write one down is a <code>2 x 3</code> matrix <code>M = [L | t]</code>,
-which takes a position <code>(x, y)</code> to
-<code>L %*% c(x, y) + t</code>. That is what <code><a href="../reference/apply_affine.html">apply_affine()</a></code>
-takes, and what <code><a href="../reference/affine_from_landmarks.html">affine_from_landmarks()</a></code> and the app
-described below return. Here <code>L</code> is the clockwise rotation,
-and <code>t</code> is chosen so that the centroid of the source lands on
-the centroid of the target:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># the 2 x 3 matrix that rotates clockwise by `degrees` about the centroid of `from` and moves that</span></span>
-<span><span class="co"># centroid onto the centroid of `to`:  L = rotation,  t = centroid(to) - L %*% centroid(from)</span></span>
-<span><span class="va">rotation_affine</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">degrees</span>, <span class="va">from</span>, <span class="va">to</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">th</span> <span class="op">&lt;-</span> <span class="op">-</span><span class="va">degrees</span> <span class="op">*</span> <span class="va">pi</span> <span class="op">/</span> <span class="fl">180</span></span>
-<span>  <span class="va">L</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="va">th</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">sin</a></span><span class="op">(</span><span class="va">th</span><span class="op">)</span>, <span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">sin</a></span><span class="op">(</span><span class="va">th</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="va">th</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">L</span>, <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">to</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="va">L</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">from</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span></span>
-<span></span>
-<span><span class="va">M0</span> <span class="op">&lt;-</span> <span class="fu">rotation_affine</span><span class="op">(</span><span class="fl">45</span>, <span class="va">source_cells</span>, <span class="va">target_cells</span><span class="op">)</span></span>
+<p><code><a href="../reference/lddmm.html">lddmm()</a></code> refines an alignment by gradient descent, so the
+source has to start in roughly the pose of the target. RSTalign does not
+find this start automatically. You give it as an affine transformation,
+a <code>2 x 3</code> matrix <code>M = [L | t]</code> that takes a
+position <code>(x, y)</code> to <code>L %*% c(x, y) + t</code>, for
+example one found by selecting matching landmarks in the two
+sections.</p>
+<p><code><a href="../reference/landmark_affine.html">landmark_affine()</a></code> opens an interactive Shiny app for
+this. It rasterizes the two sets of cells with <code><a href="../reference/rasterize.html">rasterize()</a></code>,
+for display only (the pixel size defaults to about 1/250 of the largest
+extent, and <code>dx</code> changes it), and shows the two images side
+by side. You click a structure on the source, then the same structure on
+the target, and repeat. From the third pair on, the app fits the affine
+map through the pairs by least squares and shows the moved source over
+the target in a third panel (white where they agree), together with the
+matrix and the error left at each landmark. When the overlay looks
+right, press <strong>Done</strong>.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># opens the app in your browser and returns the 2 x 3 matrix when you press Done</span></span>
+<span><span class="va">M0</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/landmark_affine.html">landmark_affine</a></span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">target_cells</span><span class="op">)</span></span></code></pre></div>
+<p><img width="100%" height="100%" src="../inst/images/shinyapp.png" class="center"></p>
+<p>The resulting affine transformation matrix <code>M0</code> is used to
+perform the initial alignment of cell coordinates.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># move the source cells with it</span></span>
+<span><span class="va">source_start</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/apply_affine.html">apply_affine</a></span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">M0</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/affine_from_landmarks.html">affine_from_landmarks()</a></code> does the same fit from landmark
+coordinates that you already have, for example from another tool:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># three cells of the source and where M0 puts them: the matrix is recovered from the pairs</span></span>
+<span><span class="va">pick</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1000</span>, <span class="fl">5000</span>, <span class="fl">9000</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span><span class="fu"><a href="../reference/affine_from_landmarks.html">affine_from_landmarks</a></span><span class="op">(</span><span class="va">source_cells</span><span class="op">[</span><span class="va">pick</span>, <span class="op">]</span>, <span class="va">source_start</span><span class="op">[</span><span class="va">pick</span>, <span class="op">]</span><span class="op">)</span>, <span class="va">M0</span><span class="op">)</span></span></code></pre></div>
+<p>The app is interactive, so here we use a fixed start instead, the
+choice of the STalign tutorial: a clockwise rotation by 45 degrees,
+followed by the shift that puts the centroid of the source on the
+centroid of the target. The first two columns of <code>M0</code> are the
+rotation, and the last is the shift in micrometers.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span></span>
+<span><span class="va">L</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span> <span class="va">s</span>, <span class="va">s</span>,</span>
+<span>              <span class="op">-</span><span class="va">s</span>, <span class="va">s</span><span class="op">)</span>, nrow <span class="op">=</span> <span class="fl">2</span>, byrow <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">shift</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">target_cells</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="va">L</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">source_cells</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">M0</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">L</span>, <span class="va">shift</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">M0</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;        [,1]  [,2]      [,3]</span></span>
 <span><span class="co">#&gt; [1,]  0.707 0.707 -1405.633</span></span>
-<span><span class="co">#&gt; [2,] -0.707 0.707  6162.055</span></span></code></pre></div>
-<p>The first two columns are the rotation (cosine 0.707 on the
-diagonal), the last is the shift in micrometers. The matrix is applied
-to the cells with <code><a href="../reference/apply_affine.html">apply_affine()</a></code>, which keeps any other
-columns of a data frame and returns the moved <code>x</code> and
-<code>y</code>:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">source_start</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/apply_affine.html">apply_affine</a></span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">M0</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>source <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">source_start</span><span class="op">)</span>, target <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">target_cells</span><span class="op">)</span><span class="op">)</span>  <span class="co"># same centroid now</span></span>
-<span><span class="co">#&gt;               x        y</span></span>
-<span><span class="co">#&gt; source 4991.189 5282.806</span></span>
-<span><span class="co">#&gt; target 4991.189 5282.806</span></span></code></pre></div>
-<p>The angle is found by eye. Three candidates are shown below, and 45
-degrees, the tutorial’s choice, looks best of the three: it leaves the
-least tissue of the source sticking out.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="kw">for</span> <span class="op">(</span><span class="va">degrees</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">35</span>, <span class="fl">45</span>, <span class="fl">55</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu">overlay_points</span><span class="op">(</span><span class="fu"><a href="../reference/apply_affine.html">apply_affine</a></span><span class="op">(</span><span class="va">source_cells</span>, <span class="fu">rotation_affine</span><span class="op">(</span><span class="va">degrees</span>, <span class="va">source_cells</span>, <span class="va">target_cells</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>                 <span class="va">target_cells</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"Rotated by"</span>, <span class="va">degrees</span>, <span class="st">"degrees"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span></span></code></pre></div>
-<p><img src="lddmm-merfish_files/figure-html/rotate-1.png" class="r-plt" alt="" width="990" style="display: block; margin: auto;"></p>
-<p>This <code>M0</code> is <strong>not</strong> the matrix
-<code>res$A</code> that <code><a href="../reference/lddmm.html">lddmm()</a></code> returns later.
-<code>M0</code> is <code>2 x 3</code>, acts on cells in
-<code>(x, y)</code> order and is applied before the images are made.
-<code>res$A</code> is <code>3 x 3</code>, acts on the image coordinates
-in <code>(row, column) = (y, x)</code> order and is what remains to be
-found after <code>M0</code>.</p>
-</div>
-</div>
-<div class="section level2">
-<h2 id="choosing-the-start-pose-by-landmarks">Choosing the start pose by landmarks<a class="anchor" aria-label="anchor" href="#choosing-the-start-pose-by-landmarks"></a>
-</h2>
-<p>Trying angles by eye, as above, only gets you so far. It is often
-easier to point at a few structures that are in both sections.
-<code><a href="../reference/landmark_affine.html">landmark_affine()</a></code> opens a small Shiny app for that (it
-needs the <code>shiny</code> package, which is only suggested). It
-rasterizes the two sets of cells with <code><a href="../reference/rasterize.html">rasterize()</a></code> (at a
-coarser default pixel size than below, which <code>dx</code> changes)
-and shows the two images side by side. You click a structure on the
-source, then the same structure on the target, and repeat. From the
-third pair on, the app fits the affine map through the pairs by least
-squares and shows the moved source over the target in a third panel
-(white where they agree), together with the matrix and the error left at
-each landmark. When the overlay looks right, press
-<strong>Done</strong>.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># opens the app in your browser; returns the 2 x 3 matrix when you press Done</span></span>
-<span><span class="va">M0</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/landmark_affine.html">landmark_affine</a></span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">target_cells</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [2,] -0.707 0.707  6162.055</span></span>
 <span></span>
-<span><span class="co"># used exactly like the hand-made matrix above</span></span>
 <span><span class="va">source_start</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/apply_affine.html">apply_affine</a></span><span class="op">(</span><span class="va">source_cells</span>, <span class="va">M0</span><span class="op">)</span></span></code></pre></div>
-<p>The matrix is also printed to the console as code that you can paste
-into a script, so the alignment can be repeated without opening the app.
-Use at least 3 pairs that do not lie on a line; more pairs average out
-the error of each click, which is about one screen pixel (a few tens of
-micrometers at the default pixel size).
-<code><a href="../reference/affine_from_landmarks.html">affine_from_landmarks()</a></code> does the same fit from landmark
-coordinates that you already have, for example from another tool:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># three cells of the source and where M0 puts them: the matrix is recovered from the pairs</span></span>
-<span><span class="va">pick</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1000</span>, <span class="fl">5000</span>, <span class="fl">9000</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span><span class="fu"><a href="../reference/affine_from_landmarks.html">affine_from_landmarks</a></span><span class="op">(</span><span class="va">source_cells</span><span class="op">[</span><span class="va">pick</span>, <span class="op">]</span>, <span class="va">source_start</span><span class="op">[</span><span class="va">pick</span>, <span class="op">]</span><span class="op">)</span>, <span class="va">M0</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, colour <span class="op">=</span> <span class="st">"Source"</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">source_start</span>, shape <span class="op">=</span> <span class="st">"."</span>, alpha <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, colour <span class="op">=</span> <span class="st">"Target"</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">target_cells</span>, shape <span class="op">=</span> <span class="st">"."</span>, alpha <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_colour_manual</a></span><span class="op">(</span></span>
+<span>    name   <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>    values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>Source <span class="op">=</span> <span class="st">"red"</span>, Target <span class="op">=</span> <span class="st">"green"</span><span class="op">)</span>,</span>
+<span>    breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Target"</span>, <span class="st">"Source"</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guides.html" class="external-link">guides</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guide_legend.html" class="external-link">guide_legend</a></span><span class="op">(</span>override.aes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>shape <span class="op">=</span> <span class="fl">16</span>, size <span class="op">=</span> <span class="fl">3</span>, alpha <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_fixed.html" class="external-link">coord_equal</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Cells after the initial alignment"</span>, x <span class="op">=</span> <span class="st">"x (µm)"</span>, y <span class="op">=</span> <span class="st">"y (µm)"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_classic</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p><img src="lddmm-merfish_files/figure-html/affine-points-1.png" class="r-plt" alt="" width="550" style="display: block; margin: auto;"></p>
 </div>
 <div class="section level2">
-<h2 id="from-cells-to-images">From cells to images<a class="anchor" aria-label="anchor" href="#from-cells-to-images"></a>
+<h2 id="rasterizing-cell-coordinates">Rasterizing cell coordinates<a class="anchor" aria-label="anchor" href="#rasterizing-cell-coordinates"></a>
 </h2>
-<p><code><a href="../reference/rasterize.html">rasterize()</a></code> turns each cloud into a density image, with
-30 µm pixels and a Gaussian kernel of <code>blur = 1.5</code> pixels (so
-a standard deviation of 3 pixels, 90 µm), the values of the STalign
-tutorial. Each cloud gets its own grid, and the result is a list with
-the pixel coordinates <code>x</code> (columns) and <code>y</code> (rows)
-and the image <code>M</code>, channels first, whose first image axis is
-the row axis (<code>y</code>). That is the layout <code><a href="../reference/lddmm.html">lddmm()</a></code>
-takes.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<p>To run LDDMM, we first turn the cell coordinates into images.
+<code><a href="../reference/rasterize.html">rasterize()</a></code> turns each cloud into a density image with 30
+µm pixels. Each cell adds a Gaussian kernel of <code>blur = 1.5</code>
+pixels, so its standard deviation is 3 pixels (90 µm). The result is a
+list with the coordinates of the pixel columns (<code>x</code>) and rows
+(<code>y</code>), and the image <code>M</code>, a matrix with one row
+per <code>y</code>. That is the layout <code><a href="../reference/lddmm.html">lddmm()</a></code> takes. Each
+cloud gets its own grid.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">src</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rasterize.html">rasterize</a></span><span class="op">(</span><span class="va">source_start</span><span class="op">$</span><span class="va">x</span>, <span class="va">source_start</span><span class="op">$</span><span class="va">y</span>, dx <span class="op">=</span> <span class="fl">30</span>, blur <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span>
 <span><span class="va">tgt</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rasterize.html">rasterize</a></span><span class="op">(</span><span class="va">target_cells</span><span class="op">$</span><span class="va">x</span>, <span class="va">target_cells</span><span class="op">$</span><span class="va">y</span>, dx <span class="op">=</span> <span class="fl">30</span>, blur <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>source <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">M</span><span class="op">)</span><span class="op">[</span><span class="fl">2</span><span class="op">:</span><span class="fl">3</span><span class="op">]</span>, target <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">tgt</span><span class="op">$</span><span class="va">M</span><span class="op">)</span><span class="op">[</span><span class="fl">2</span><span class="op">:</span><span class="fl">3</span><span class="op">]</span><span class="op">)</span>  <span class="co"># rows (y) and columns (x) of each image</span></span>
-<span><span class="co">#&gt;        [,1] [,2]</span></span>
-<span><span class="co">#&gt; source  323  345</span></span>
-<span><span class="co">#&gt; target  342  326</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">M</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.000000 4.004951</span></span></code></pre></div>
-<p>We do not rescale the images. Each cell adds a total of 1, so the
-values are cells per pixel (at most about 4 here), which is a scale the
-default step sizes of <code><a href="../reference/lddmm.html">lddmm()</a></code> cope with.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">pal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/grDevices/colorRamp.html" class="external-link">colorRampPalette</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"white"</span>, <span class="st">"navy"</span><span class="op">)</span><span class="op">)</span><span class="op">(</span><span class="fl">64</span><span class="op">)</span></span>
-<span><span class="va">xlim</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">x</span>, <span class="va">tgt</span><span class="op">$</span><span class="va">x</span><span class="op">)</span>; <span class="va">ylim</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">y</span>, <span class="va">tgt</span><span class="op">$</span><span class="va">y</span><span class="op">)</span></span>
-<span><span class="va">show_image</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">r</span>, <span class="va">main</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/image.html" class="external-link">image</a></span><span class="op">(</span><span class="va">r</span><span class="op">$</span><span class="va">x</span>, <span class="va">r</span><span class="op">$</span><span class="va">y</span>, <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">r</span><span class="op">$</span><span class="va">M</span><span class="op">[</span><span class="fl">1</span>, , <span class="op">]</span><span class="op">)</span>, col <span class="op">=</span> <span class="va">pal</span>, asp <span class="op">=</span> <span class="fl">1</span>, xlim <span class="op">=</span> <span class="va">xlim</span>, ylim <span class="op">=</span> <span class="va">ylim</span>,</span>
-<span>        xlab <span class="op">=</span> <span class="st">"x (µm)"</span>, ylab <span class="op">=</span> <span class="st">"y (µm)"</span>, main <span class="op">=</span> <span class="va">main</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># visualize rasterized cells</span></span>
+<span><span class="va">img_src</span> <span class="op">&lt;-</span> <span class="va">src</span><span class="op">$</span><span class="va">M</span><span class="op">/</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">M</span><span class="op">)</span></span>
+<span><span class="va">img_tgt</span> <span class="op">&lt;-</span> <span class="va">tgt</span><span class="op">$</span><span class="va">M</span><span class="op">/</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">M</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">raster</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">M</span>, <span class="va">x</span> <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">y</span> <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span><span class="op">{</span></span>
+<span>  <span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">M</span><span class="op">)</span><span class="op">)</span>; <span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">M</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="va">x</span>, each <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span>, </span>
+<span>             y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="va">y</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>             value <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="va">M</span><span class="op">)</span><span class="op">)</span> </span>
 <span><span class="op">}</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">show_image</span><span class="op">(</span><span class="va">src</span>, <span class="st">"Source image (rotated)"</span><span class="op">)</span></span>
-<span><span class="fu">show_image</span><span class="op">(</span><span class="va">tgt</span>, <span class="st">"Target image"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="lddmm-merfish_files/figure-html/images-1.png" class="r-plt" alt="" width="880" style="display: block; margin: auto;"></p>
+<span></span>
+<span><span class="va">g_list</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">img_list</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">img_src</span>, <span class="va">img_tgt</span><span class="op">)</span></span>
+<span><span class="kw">for</span><span class="op">(</span><span class="va">i</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">)</span><span class="op">{</span></span>
+<span>  <span class="va">g_list</span><span class="op">[[</span><span class="va">i</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu">raster</span><span class="op">(</span><span class="va">img_list</span><span class="op">[[</span><span class="va">i</span><span class="op">]</span><span class="op">]</span><span class="op">)</span>, <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, fill <span class="op">=</span> <span class="va">value</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_tile.html" class="external-link">geom_raster</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_gradient.html" class="external-link">scale_fill_gradient</a></span><span class="op">(</span>low <span class="op">=</span> <span class="st">"black"</span>, high <span class="op">=</span> <span class="st">"white"</span>, limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>                                 oob <span class="op">=</span> <span class="fu">scales</span><span class="fu">::</span><span class="va"><a href="https://scales.r-lib.org/reference/oob.html" class="external-link">squish</a></span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_fixed.html" class="external-link">coord_fixed</a></span><span class="op">(</span>expand <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span> <span class="op">+</span> </span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.position <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span> <span class="op">+</span> </span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="va">title</span>, x <span class="op">=</span> <span class="st">"x (µm)"</span>, y <span class="op">=</span> <span class="st">"y (µm)"</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">g_list</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">g_list</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Source (after the initial alignment)"</span>, x <span class="op">=</span> <span class="st">"x (µm)"</span>, y <span class="op">=</span> <span class="st">"y (µm)"</span><span class="op">)</span></span>
+<span><span class="va">g_list</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">g_list</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Target"</span>, x <span class="op">=</span> <span class="st">"x (µm)"</span>, y <span class="op">=</span> <span class="st">"y (µm)"</span><span class="op">)</span></span>
+<span><span class="fu">patchwork</span><span class="fu">::</span><span class="fu"><a href="https://patchwork.data-imaginist.com/reference/wrap_plots.html" class="external-link">wrap_plots</a></span><span class="op">(</span><span class="va">g_list</span><span class="op">)</span></span></code></pre></div>
+<p><img src="lddmm-merfish_files/figure-html/rasterize-1.png" class="r-plt" alt="" width="880" style="display: block; margin: auto;"></p>
 </div>
 <div class="section level2">
-<h2 id="aligning">Aligning<a class="anchor" aria-label="anchor" href="#aligning"></a>
+<h2 id="lddmm-alignment">LDDMM Alignment<a class="anchor" aria-label="anchor" href="#lddmm-alignment"></a>
 </h2>
 <p>We only set the number of iterations. Every other argument keeps its
-default, so this also shows that the defaults work on data at this scale
-(micrometers, cells per pixel). The STalign tutorial runs 10000
-iterations with a smaller velocity step (<code>epV = 50</code>); with
-the larger default step the fit settles in about 3000 (the energy plot
-at the end shows it).</p>
+default, which also shows that the defaults work for data at this scale
+(micrometers, cells per pixel). The STalign tutorial runs 10,000
+iterations with a smaller velocity step (<code>epV = 50</code>). With
+the larger default step the fit settles after about 3,000 (the energy
+plot below shows it).</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/lddmm.html">lddmm</a></span><span class="op">(</span></span>
-<span>  xI <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">y</span>, <span class="va">src</span><span class="op">$</span><span class="va">x</span><span class="op">)</span>, I <span class="op">=</span> <span class="va">src</span><span class="op">$</span><span class="va">M</span>,   <span class="co"># source: rows = y, columns = x</span></span>
-<span>  xJ <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">tgt</span><span class="op">$</span><span class="va">y</span>, <span class="va">tgt</span><span class="op">$</span><span class="va">x</span><span class="op">)</span>, J <span class="op">=</span> <span class="va">tgt</span><span class="op">$</span><span class="va">M</span>,   <span class="co"># target, on its own grid</span></span>
+<span>  xI <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">y</span>, <span class="va">src</span><span class="op">$</span><span class="va">x</span><span class="op">)</span>, I <span class="op">=</span> <span class="va">src</span><span class="op">$</span><span class="va">M</span>,  </span>
+<span>  xJ <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">tgt</span><span class="op">$</span><span class="va">y</span>, <span class="va">tgt</span><span class="op">$</span><span class="va">x</span><span class="op">)</span>, J <span class="op">=</span> <span class="va">tgt</span><span class="op">$</span><span class="va">M</span>,  </span>
 <span>  niter <span class="op">=</span> <span class="fl">3000</span>,</span>
 <span>  num_threads <span class="op">=</span> <span class="fl">2</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "A"     "v"     "xv"    "WM"    "WB"    "WA"    "AI"    "fAI"   "Esave"</span></span></code></pre></div>
-<p><code>res$AI</code> is the deformed source on the target’s grid,
-channels first.</p>
-</div>
-<div class="section level2">
-<h2 id="before-and-after">Before and after<a class="anchor" aria-label="anchor" href="#before-and-after"></a>
-</h2>
-<p>The top row overlays the images: the source in magenta, the target in
-green, white where they agree. The bottom row shows the target’s cells
-(green dots) over the source image, before and after. “Before” is the
-source after the rotation above and before <code><a href="../reference/lddmm.html">lddmm()</a></code>. It
-needs a lookup onto the target’s grid for the picture (the “after” image
-is already on it).</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># the image `img` (on the grid `from`, a list with x and y) looked up at the pixels of `to`</span></span>
-<span><span class="va">on_grid</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">img</span>, <span class="va">from</span>, <span class="va">to</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">i</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="op">(</span><span class="va">to</span><span class="op">$</span><span class="va">y</span> <span class="op">-</span> <span class="va">from</span><span class="op">$</span><span class="va">y</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="va">from</span><span class="op">$</span><span class="va">y</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">-</span> <span class="va">from</span><span class="op">$</span><span class="va">y</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1</span></span>
-<span>  <span class="va">j</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="op">(</span><span class="va">to</span><span class="op">$</span><span class="va">x</span> <span class="op">-</span> <span class="va">from</span><span class="op">$</span><span class="va">x</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span> <span class="op">/</span> <span class="op">(</span><span class="va">from</span><span class="op">$</span><span class="va">x</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">-</span> <span class="va">from</span><span class="op">$</span><span class="va">x</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1</span></span>
-<span>  <span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">to</span><span class="op">$</span><span class="va">y</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">to</span><span class="op">$</span><span class="va">x</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">ok_i</span> <span class="op">&lt;-</span> <span class="va">i</span> <span class="op">&gt;=</span> <span class="fl">1</span> <span class="op">&amp;</span> <span class="va">i</span> <span class="op">&lt;=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">from</span><span class="op">$</span><span class="va">y</span><span class="op">)</span>; <span class="va">ok_j</span> <span class="op">&lt;-</span> <span class="va">j</span> <span class="op">&gt;=</span> <span class="fl">1</span> <span class="op">&amp;</span> <span class="va">j</span> <span class="op">&lt;=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">from</span><span class="op">$</span><span class="va">x</span><span class="op">)</span></span>
-<span>  <span class="va">out</span><span class="op">[</span><span class="va">ok_i</span>, <span class="va">ok_j</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">img</span><span class="op">[</span><span class="va">i</span><span class="op">[</span><span class="va">ok_i</span><span class="op">]</span>, <span class="va">j</span><span class="op">[</span><span class="va">ok_j</span><span class="op">]</span><span class="op">]</span></span>
-<span>  <span class="va">out</span></span>
-<span><span class="op">}</span></span>
-<span></span>
-<span><span class="va">I0</span> <span class="op">&lt;-</span> <span class="fu">on_grid</span><span class="op">(</span><span class="va">src</span><span class="op">$</span><span class="va">M</span><span class="op">[</span><span class="fl">1</span>, , <span class="op">]</span>, <span class="va">src</span>, <span class="va">tgt</span><span class="op">)</span>   <span class="co"># source on the target grid, before lddmm()</span></span>
-<span><span class="va">AI</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">$</span><span class="va">AI</span><span class="op">[</span><span class="fl">1</span>, , <span class="op">]</span>                     <span class="co"># deformed source, after</span></span>
-<span><span class="va">J</span>  <span class="op">&lt;-</span> <span class="va">tgt</span><span class="op">$</span><span class="va">M</span><span class="op">[</span><span class="fl">1</span>, , <span class="op">]</span>                      <span class="co"># target</span></span>
-<span></span>
-<span><span class="va">scale01</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">M</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmin</a></span><span class="op">(</span><span class="va">M</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">M</span>, <span class="fl">0.995</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># source image in magenta (and target in green) on black, drawn on the grid `g`; optionally the</span></span>
-<span><span class="co"># target cells on top</span></span>
-<span><span class="va">plot_overlay</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">s</span>, <span class="va">t</span> <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">g</span>, <span class="va">main</span>, <span class="va">cells</span> <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">dx</span> <span class="op">&lt;-</span> <span class="va">g</span><span class="op">$</span><span class="va">x</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">-</span> <span class="va">g</span><span class="op">$</span><span class="va">x</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>; <span class="va">dy</span> <span class="op">&lt;-</span> <span class="va">g</span><span class="op">$</span><span class="va">y</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">-</span> <span class="va">g</span><span class="op">$</span><span class="va">y</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="cn">NA</span>, xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">g</span><span class="op">$</span><span class="va">x</span><span class="op">)</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">g</span><span class="op">$</span><span class="va">y</span><span class="op">)</span>, asp <span class="op">=</span> <span class="fl">1</span>, xlab <span class="op">=</span> <span class="st">"x (µm)"</span>, ylab <span class="op">=</span> <span class="st">"y (µm)"</span>,</span>
-<span>       main <span class="op">=</span> <span class="va">main</span><span class="op">)</span></span>
-<span>  <span class="va">s</span> <span class="op">&lt;-</span> <span class="fu">scale01</span><span class="op">(</span><span class="va">s</span><span class="op">)</span></span>
-<span>  <span class="va">t</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">t</span><span class="op">)</span><span class="op">)</span> <span class="fl">0</span> <span class="op">*</span> <span class="va">s</span> <span class="kw">else</span> <span class="fu">scale01</span><span class="op">(</span><span class="va">t</span><span class="op">)</span></span>
-<span>  <span class="va">cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/grDevices/rgb.html" class="external-link">rgb</a></span><span class="op">(</span><span class="va">s</span>, <span class="va">t</span>, <span class="va">s</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">s</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="co"># rasterImage draws row 1 at the top, our row 1 is the smallest y: flip</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/graphics/rasterImage.html" class="external-link">rasterImage</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/grDevices/as.raster.html" class="external-link">as.raster</a></span><span class="op">(</span><span class="va">cols</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">cols</span><span class="op">)</span><span class="op">:</span><span class="fl">1</span>, <span class="op">]</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">g</span><span class="op">$</span><span class="va">x</span><span class="op">)</span> <span class="op">-</span> <span class="va">dx</span> <span class="op">/</span> <span class="fl">2</span>, <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">g</span><span class="op">$</span><span class="va">y</span><span class="op">)</span> <span class="op">-</span> <span class="va">dy</span> <span class="op">/</span> <span class="fl">2</span>,</span>
-<span>              <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">g</span><span class="op">$</span><span class="va">x</span><span class="op">)</span> <span class="op">+</span> <span class="va">dx</span> <span class="op">/</span> <span class="fl">2</span>, <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">g</span><span class="op">$</span><span class="va">y</span><span class="op">)</span> <span class="op">+</span> <span class="va">dy</span> <span class="op">/</span> <span class="fl">2</span>, interpolate <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span>  <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">cells</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/graphics/points.html" class="external-link">points</a></span><span class="op">(</span><span class="va">cells</span><span class="op">$</span><span class="va">x</span>, <span class="va">cells</span><span class="op">$</span><span class="va">y</span>, pch <span class="op">=</span> <span class="st">"."</span>, col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/grDevices/rgb.html" class="external-link">rgb</a></span><span class="op">(</span><span class="fl">0.2</span>, <span class="fl">1</span>, <span class="fl">0.4</span>, <span class="fl">0.15</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span></span>
-<span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">plot_overlay</span><span class="op">(</span><span class="va">I0</span>, <span class="va">J</span>, <span class="va">tgt</span>, <span class="st">"Before: source (magenta) + target (green)"</span><span class="op">)</span></span>
-<span><span class="fu">plot_overlay</span><span class="op">(</span><span class="va">AI</span>, <span class="va">J</span>, <span class="va">tgt</span>, <span class="st">"After: deformed source + target"</span><span class="op">)</span></span>
-<span><span class="fu">plot_overlay</span><span class="op">(</span><span class="va">I0</span>, <span class="cn">NULL</span>, <span class="va">tgt</span>, <span class="st">"Before: target cells on the source"</span>, cells <span class="op">=</span> <span class="va">target_cells</span><span class="op">)</span></span>
-<span><span class="fu">plot_overlay</span><span class="op">(</span><span class="va">AI</span>, <span class="cn">NULL</span>, <span class="va">tgt</span>, <span class="st">"After: target cells on the deformed source"</span>, cells <span class="op">=</span> <span class="va">target_cells</span><span class="op">)</span></span></code></pre></div>
-<p><img src="lddmm-merfish_files/figure-html/before-after-1.png" class="r-plt" alt="" width="880" style="display: block; margin: auto;"></p>
-<p>The outline of the section now follows the target’s, including the
-upper right edge where the source stuck out, and the structure in the
-middle lines up. Some mismatch is left, mostly where one section
-contains tissue or cells that the other lacks. These are two separate
-tissue sections, not one section measured twice, so a perfect match is
-not possible.</p>
-<p>In numbers, over the pixels of the target image:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">rmse</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">a</span>, <span class="va">b</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">a</span> <span class="op">-</span> <span class="va">b</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
-<span>  before <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>rmse <span class="op">=</span> <span class="fu">rmse</span><span class="op">(</span><span class="va">I0</span>, <span class="va">J</span><span class="op">)</span>, correlation <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="va">I0</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="va">J</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  after  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>rmse <span class="op">=</span> <span class="fu">rmse</span><span class="op">(</span><span class="va">AI</span>, <span class="va">J</span><span class="op">)</span>, correlation <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="va">AI</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="va">J</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span><span class="co">#&gt;             rmse correlation</span></span>
-<span><span class="co">#&gt; before 0.4350248   0.8525587</span></span>
-<span><span class="co">#&gt; after  0.2000637   0.9726930</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="what-was-found">What was found<a class="anchor" aria-label="anchor" href="#what-was-found"></a>
-</h2>
 <p><code>res$A</code> maps source coordinates to target coordinates in
-<strong>(row, column) = (y, x)</strong> order, and applies to the
-<em>rotated</em> source. Because we rotated by hand first, it is nearly
-the identity: a shift of a few micrometers and a change of under 1% in
-the linear part. The deformation that bends one section onto the other
-is in the velocity field <code>v</code>.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<strong>(row, column) = (y, x)</strong> order, and acts on the initially
+aligned source (<code>source_start</code>). Because we aligned by hand
+first, it is nearly the identity: a shift of a few micrometers and a
+change of under 1% in the linear part. The deformation that bends one
+section onto the other is in the velocity field <code>v</code>.</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">A</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;       [,1]   [,2]   [,3]</span></span>
 <span><span class="co">#&gt; [1,] 1.001 -0.005 -6.290</span></span>
 <span><span class="co">#&gt; [2,] 0.002  1.002  4.215</span></span>
 <span><span class="co">#&gt; [3,] 0.000  0.000  1.000</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">v</span><span class="op">)</span>                          <span class="co"># time steps, rows, columns of the velocity grid, (y, x)</span></span>
+<span></span>
+<span><span class="co"># time steps, rows, columns of the velocity grid, (y, x)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">v</span><span class="op">)</span>                         </span>
 <span><span class="co">#&gt; [1]  3 78 83  2</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">v</span><span class="op">[</span>, , , <span class="fl">1</span><span class="op">]</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="va">res</span><span class="op">$</span><span class="va">v</span><span class="op">[</span>, , , <span class="fl">2</span><span class="op">]</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="co"># largest velocity (µm per unit time)</span></span>
+<span></span>
+<span><span class="co"># largest velocity (µm per unit time)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">v</span><span class="op">[</span>, , , <span class="fl">1</span><span class="op">]</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="va">res</span><span class="op">$</span><span class="va">v</span><span class="op">[</span>, , , <span class="fl">2</span><span class="op">]</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> </span>
 <span><span class="co">#&gt; [1] 842</span></span></code></pre></div>
+<p><code>res$AI</code> is the deformed source on the target’s grid, a
+matrix with one row per <code>y</code> like the images above. The figure
+compares it with the target on the same scale as above. The right panel
+shows their difference: red where the deformed source has more cells per
+pixel than the target, blue where it has fewer.</p>
 </div>
 <div class="section level2">
-<h2 id="moving-the-cells">Moving the cells<a class="anchor" aria-label="anchor" href="#moving-the-cells"></a>
+<h2 id="convergence">Convergence<a class="anchor" aria-label="anchor" href="#convergence"></a>
+</h2>
+<p><code>Esave</code> holds the energy of every iteration: the total
+<code>E</code>, the matching term <code>EM</code> and the regularization
+term <code>ER</code>. The fit has settled when the curves are flat. If
+they are still falling, raise <code>niter</code>.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">energy</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>iteration <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">Esave</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>                     term <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"E"</span>, <span class="st">"EM"</span>, <span class="st">"ER"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">Esave</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                     value <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/vector.html" class="external-link">as.vector</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">Esave</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"E"</span>, <span class="st">"EM"</span>, <span class="st">"ER"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># ER is exactly 0 at the first iteration, where v is still 0</span></span>
+<span><span class="va">energy</span> <span class="op">&lt;-</span> <span class="va">energy</span><span class="op">[</span><span class="va">energy</span><span class="op">$</span><span class="va">value</span> <span class="op">&gt;</span> <span class="fl">0</span>, <span class="op">]</span>  </span>
+<span></span>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">energy</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">iteration</span>, <span class="va">value</span>, colour <span class="op">=</span> <span class="va">term</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span>linewidth <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html" class="external-link">scale_y_log10</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_colour_manual</a></span><span class="op">(</span>name <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>                      values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>E <span class="op">=</span> <span class="st">"black"</span>, EM <span class="op">=</span> <span class="st">"firebrick"</span>, ER <span class="op">=</span> <span class="st">"steelblue"</span><span class="op">)</span>,</span>
+<span>                      labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>E <span class="op">=</span> <span class="st">"E (total)"</span>, EM <span class="op">=</span> <span class="st">"EM (matching)"</span>, ER <span class="op">=</span> <span class="st">"ER (regularization)"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"iteration"</span>, y <span class="op">=</span> <span class="st">"energy"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_classic</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p><img src="lddmm-merfish_files/figure-html/energy-1.png" class="r-plt" alt="" width="660" style="display: block; margin: auto;"></p>
+</div>
+<div class="section level2">
+<h2 id="transforming-cell-coordinates">Transforming cell coordinates<a class="anchor" aria-label="anchor" href="#transforming-cell-coordinates"></a>
 </h2>
 <p>The images were the means of finding the map.
 <code><a href="../reference/transform_points.html">transform_points()</a></code> applies it to the cells themselves. Give
@@ -371,7 +321,7 @@ it the cells in the pose the source image had when it was fitted, here
 coordinates. It applies the whole fitted map, the flow of
 <code>res$v</code> and then <code>res$A</code>, and it keeps the other
 columns of a data frame. <code>M0</code> is not applied again.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">moved_cells</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/transform_points.html">transform_points</a></span><span class="op">(</span><span class="va">source_start</span>, <span class="va">res</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">moved_cells</span><span class="op">)</span></span>
 <span><span class="co">#&gt;          x        y</span></span>
@@ -380,44 +330,39 @@ columns of a data frame. <code>M0</code> is not applied again.</p>
 <span><span class="co">#&gt; 3 1159.805 8020.701</span></span>
 <span><span class="co">#&gt; 4 1163.766 8036.919</span></span>
 <span><span class="co">#&gt; 5 1152.576 7959.663</span></span>
-<span><span class="co">#&gt; 6 1159.881 7988.879</span></span>
-<span></span>
-<span><span class="co"># how far the cells moved, in micrometers</span></span>
-<span><span class="va">moved_by</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="op">(</span><span class="va">moved_cells</span><span class="op">$</span><span class="va">x</span> <span class="op">-</span> <span class="va">source_start</span><span class="op">$</span><span class="va">x</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="op">(</span><span class="va">moved_cells</span><span class="op">$</span><span class="va">y</span> <span class="op">-</span> <span class="va">source_start</span><span class="op">$</span><span class="va">y</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">moved_by</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
-<span><span class="co">#&gt;       2     192     294     291     381     810</span></span></code></pre></div>
-<p>The source cells (magenta) are drawn over the target cells (green)
-before and after:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu">overlay_points</span><span class="op">(</span><span class="va">source_start</span>, <span class="va">target_cells</span>, <span class="st">"Before: rotated source cells"</span>, <span class="va">both_x</span>, <span class="va">both_y</span><span class="op">)</span></span>
-<span><span class="fu">overlay_points</span><span class="op">(</span><span class="va">moved_cells</span>, <span class="va">target_cells</span>, <span class="st">"After: moved source cells"</span>, <span class="va">both_x</span>, <span class="va">both_y</span><span class="op">)</span></span></code></pre></div>
+<span><span class="co">#&gt; 6 1159.881 7988.879</span></span></code></pre></div>
+<p>The source cells (red) are drawn over the target cells (green) before
+and after, on the same axes:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">g_list</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">data_list</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">source_start</span>, <span class="va">moved_cells</span><span class="op">)</span></span>
+<span><span class="kw">for</span><span class="op">(</span><span class="va">i</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">)</span><span class="op">{</span></span>
+<span>  <span class="va">g_list</span><span class="op">[[</span><span class="va">i</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, colour <span class="op">=</span> <span class="st">"Source"</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">data_list</span><span class="op">[[</span><span class="va">i</span><span class="op">]</span><span class="op">]</span>, shape <span class="op">=</span> <span class="st">"."</span>, alpha <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, colour <span class="op">=</span> <span class="st">"Target"</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">target_cells</span>, shape <span class="op">=</span> <span class="st">"."</span>, alpha <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_colour_manual</a></span><span class="op">(</span></span>
+<span>    name   <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>    values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>Source <span class="op">=</span> <span class="st">"red"</span>, Target <span class="op">=</span> <span class="st">"green"</span><span class="op">)</span>,</span>
+<span>    breaks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Target"</span>, <span class="st">"Source"</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guides.html" class="external-link">guides</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guide_legend.html" class="external-link">guide_legend</a></span><span class="op">(</span>override.aes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>shape <span class="op">=</span> <span class="fl">16</span>, size <span class="op">=</span> <span class="fl">3</span>, alpha <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_fixed.html" class="external-link">coord_equal</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Source (after LDDMM alignment)"</span>, x <span class="op">=</span> <span class="st">"x (µm)"</span>, y <span class="op">=</span> <span class="st">"y (µm)"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_classic</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">g_list</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">g_list</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Source (after initial alignment)"</span>, x <span class="op">=</span> <span class="st">"x (µm)"</span>, y <span class="op">=</span> <span class="st">"y (µm)"</span><span class="op">)</span></span>
+<span><span class="va">g_list</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">g_list</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Source (after LDDMM alignment)"</span>, x <span class="op">=</span> <span class="st">"x (µm)"</span>, y <span class="op">=</span> <span class="st">"y (µm)"</span><span class="op">)</span></span>
+<span><span class="va">g_list</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span> <span class="va">g_list</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span> <span class="fu">patchwork</span><span class="fu">::</span><span class="fu"><a href="https://patchwork.data-imaginist.com/reference/plot_layout.html" class="external-link">plot_layout</a></span><span class="op">(</span>guides <span class="op">=</span> <span class="st">"collect"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="lddmm-merfish_files/figure-html/cells-after-1.png" class="r-plt" alt="" width="880" style="display: block; margin: auto;"></p>
 </div>
 <div class="section level2">
-<h2 id="convergence">Convergence<a class="anchor" aria-label="anchor" href="#convergence"></a>
-</h2>
-<p><code>Esave</code> holds the energy of every iteration: the total
-<code>E</code>, the matching term <code>EM</code> and the regularization
-term <code>ER</code>. The fit has settled when the curve is flat; if it
-is still falling, raise <code>niter</code>.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">energy</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">$</span><span class="va">Esave</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"E"</span>, <span class="st">"EM"</span>, <span class="st">"ER"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="va">energy</span><span class="op">[</span><span class="va">energy</span> <span class="op">&lt;=</span> <span class="fl">0</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span>  <span class="co"># ER is exactly 0 at the first iteration, where v is still 0</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/matplot.html" class="external-link">matplot</a></span><span class="op">(</span><span class="va">energy</span>, type <span class="op">=</span> <span class="st">"l"</span>, lty <span class="op">=</span> <span class="fl">1</span>, lwd <span class="op">=</span> <span class="fl">2</span>, log <span class="op">=</span> <span class="st">"y"</span>,</span>
-<span>        col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"black"</span>, <span class="st">"firebrick"</span>, <span class="st">"steelblue"</span><span class="op">)</span>, xlab <span class="op">=</span> <span class="st">"iteration"</span>, ylab <span class="op">=</span> <span class="st">"energy"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/legend.html" class="external-link">legend</a></span><span class="op">(</span><span class="st">"right"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"E"</span>, <span class="st">"EM"</span>, <span class="st">"ER"</span><span class="op">)</span>, col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"black"</span>, <span class="st">"firebrick"</span>, <span class="st">"steelblue"</span><span class="op">)</span>, lwd <span class="op">=</span> <span class="fl">2</span>, bty <span class="op">=</span> <span class="st">"n"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="lddmm-merfish_files/figure-html/energy-1.png" class="r-plt" alt="" width="605" style="display: block; margin: auto;"></p>
-</div>
-<div class="section level2">
-<h2 id="what-is-not-covered">What is not covered<a class="anchor" aria-label="anchor" href="#what-is-not-covered"></a>
+<h2 id="limitations">Limitations<a class="anchor" aria-label="anchor" href="#limitations"></a>
 </h2>
 <p><code><a href="../reference/transform_points.html">transform_points()</a></code> moves cells from the source to the
 target. It has no backward direction (target to source), and it works on
 2D fits only. There is also no ground truth for these data, so the
-quality is judged from the overlays and the image difference above.</p>
+quality of the alignment is judged from the overlays and the image
+difference above.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
