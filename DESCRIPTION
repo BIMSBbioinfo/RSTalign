@@ -21,10 +21,10 @@ Encoding: UTF-8
 Imports: Rcpp, graphics, grDevices, stats
 LinkingTo: Rcpp
 Suggests: 
+  EBImage, 
   ggplot2, 
   knitr, 
   patchwork, 
-  png, 
   rmarkdown, 
   shiny, 
   testthat (>= 3.0.0)

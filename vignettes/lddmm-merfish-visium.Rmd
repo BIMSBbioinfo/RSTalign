@@ -27,7 +27,11 @@ RSTalign runs the alignment engine of [STalign](https://github.com/JEFworks-Lab/
 et al., 2023, *Nature Communications*, doi:10.1038/s41467-023-43915-7) from R. If you use it, please
 cite that paper (`citation("RSTalign")`).
 
+The image is read, processed and displayed with the Bioconductor package
+[EBImage](https://bioconductor.org/packages/EBImage), and the image is used at its full size.
+
 ```{r dependencies}
+library(EBImage)
 library(ggplot2)
 library(patchwork)
 library(RSTalign)
@@ -36,8 +40,7 @@ library(RSTalign)
 ## The data
 
 The source cells are read as in the MERFISH vignette, from the `x` and `y` coordinates, which are in
-micrometers. The target is a PNG file, which `png::readPNG()` reads as an array with one matrix of
-values between 0 and 1 for each of the red, green and blue channels.
+micrometers.
 
 ```{r data}
 read_cells <- function(file) {
@@ -46,72 +49,43 @@ read_cells <- function(file) {
 }
 source_cells <- read_cells("datasets_mouse_brain_map_BrainReceptorShowcase_Slice2_Replicate3_cell_metadata_S2R3.csv.gz")
 head(source_cells)
-
-he <- png::readPNG(system.file("extdata", "adut_mouse_brain_visium.png", package = "RSTalign"))
-
-# rows, columns, channels
-dim(he)
 ```
 
-The image has no coordinates in micrometers, so we need its pixel size. The spots of the Visium slide
-lie on a hexagonal grid, with 100 µm between neighboring spots. The grid shows faintly in the empty
-background of the image, with neighbors about 21 pixels apart, so one pixel is about 4.7 µm. This
-puts the image in the same units as the cells. It is only an estimate, and the fit corrects small
-errors in it.
-
-The full image has 3.7 million pixels per channel, and the cells will be rasterized to 30 µm pixels,
-so we also average blocks of 6 x 6 pixels (28 µm) of the image.
+The target is a PNG file, which `readImage()` reads as a color image with values between 0 and 1.
+EBImage stores the width first, then the height and the three color channels (red, green and blue).
 
 ```{r image}
-pixel_um <- 4.7   # micrometers per pixel of the image
-k <- 6            # side of the blocks of pixels that are averaged
+he <- readImage(system.file("extdata", "adut_mouse_brain_visium.png", package = "RSTalign"))
+he
+```
 
-shrink <- function(img, k) {
-  h <- dim(img)[1] %/% k
-  w <- dim(img)[2] %/% k
-  out <- array(0, c(h, w, 3))
-  for (channel in 1:3) {
-    m <- img[seq_len(h * k), seq_len(w * k), channel]
-    m <- rowsum(m, rep(seq_len(h), each = k))
-    m <- t(rowsum(t(m), rep(seq_len(w), each = k)))
-    out[, , channel] <- m / k^2
-  }
-  out
-}
-he_small <- shrink(he, k)
+STalign scales the image to the range 0 to 1 before the alignment, and so does `normalize()` of
+EBImage. With `separate = FALSE` the three channels are scaled together, so their colors are kept.
+The dimensions do not change.
 
-# micrometers of the centers of the blocks: rows are y, columns are x
-he_y <- (seq_len(nrow(he_small)) * k - (k - 1) / 2) * pixel_um
-he_x <- (seq_len(ncol(he_small)) * k - (k - 1) / 2) * pixel_um
+```{r normalize}
+he <- normalize(he, separate = FALSE)
+dim(he)
+range(he)
+```
 
-dim(he_small)
+`display()` shows the image. It has 1838 columns and 2000 rows, and the rows count from the top.
+
+```{r display, fig.width = 5, fig.height = 5.4}
+display(he, method = "raster")
 ```
 
 Here are the two datasets. The cells have `y` pointing up, and the rows of an image count downward,
-so the `y` axis of the image is reversed. This way the dorsal side is at the top in both.
+so the image is drawn with its rows downward. This way the dorsal side is at the top in both.
 
-```{r raw, fig.width = 8, fig.height = 4}
-image_frame <- function(a, x, y) {
-  data.frame(x = rep(x, each = length(y)), y = rep(y, times = length(x)),
-             colour = rgb(a[, , 1], a[, , 2], a[, , 3]))
-}
-he_frame <- image_frame(he_small, he_x, he_y)
-
-cells_plot <- ggplot(source_cells, aes(x, y)) +
+```{r raw, fig.width = 5, fig.height = 5.4, fig.show = "hold", out.width = "49%"}
+ggplot(source_cells, aes(x, y)) +
   geom_point(shape = ".", alpha = 0.5) +
   coord_equal() +
   labs(title = "MERFISH cells (source)", x = "x (µm)", y = "y (µm)") +
   theme_classic()
 
-he_plot <- ggplot(he_frame, aes(x, y, fill = colour)) +
-  geom_raster() +
-  scale_fill_identity() +
-  scale_y_reverse() +
-  coord_equal(expand = FALSE) +
-  labs(title = "H&E image (target)", x = "x (µm)", y = "y (µm)") +
-  theme_classic()
-
-cells_plot + he_plot
+display(he, method = "raster")
 ```
 
 ## The initial alignment
@@ -134,7 +108,7 @@ The flip of `y` is part of the transformation. We do not need to do anything abo
 We looked at the cell density of the source and at the image, and read off the positions of three
 structures that can be recognized in both. These are pairs of the kind that `landmark_affine()`
 collects by clicking. That app takes two sets of cells, not an image, so here we give them as numbers:
-micrometers for the cells, and pixels of the full image for the target.
+micrometers for the cells, and pixels for the image.
 
 1. The closed end of the dentate gyrus, the C-shaped band of densely packed granule cells of the
    hippocampus, which is bright in the density of cells and dark blue in the image.
@@ -152,54 +126,53 @@ landmarks
 ```
 
 The figure shows the landmarks on a density image of the cells, made with `rasterize()` for display
-only, and on the image. The dashed line is the cut at the midline.
+only, and on the image. The dashed line is the cut at the midline. The image is drawn with
+`as.raster()` of EBImage, in the window of the image that holds the tissue.
 
-```{r landmark-points, fig.width = 8, fig.height = 4}
+```{r landmark-points, fig.width = 8, fig.height = 4.4}
 shown <- rasterize(source_cells$x, source_cells$y, dx = 30, blur = 1.5)
-shown_frame <- data.frame(x = rep(shown$x, each = length(shown$y)),
-                          y = rep(shown$y, times = length(shown$x)),
-                          density = as.vector(shown$M))
 
-# the landmarks of the target in micrometers
-landmarks$target_x <- landmarks$image_x * pixel_um
-landmarks$target_y <- landmarks$image_y * pixel_um
+# the image, drawn with as.raster() of EBImage (the rows count downward)
+he_layer <- annotation_raster(as.raster(he), xmin = 0.5, xmax = dim(he)[1] + 0.5,
+                              ymin = dim(he)[2] + 0.5, ymax = 0.5)
 
-source_landmarks <- ggplot(shown_frame, aes(x, y, fill = density)) +
+# the density image, one row per y
+shown_frame <- expand.grid(y = shown$y, x = shown$x)
+shown_frame$value <- as.vector(shown$M)
+
+p_source <- ggplot(shown_frame, aes(x, y, fill = value)) +
   geom_raster() +
-  scale_fill_gradient(low = "black", high = "white") +
+  scale_fill_gradientn(colours = gray.colors(256, start = 0, end = 1), guide = "none") +
   geom_vline(xintercept = 4900, colour = "cyan", linetype = "dashed") +
   geom_point(aes(cell_x, cell_y), data = landmarks, inherit.aes = FALSE,
-             shape = 21, fill = "yellow", size = 2.5) +
-  geom_text(aes(cell_x, cell_y, label = seq_along(landmark)), data = landmarks, inherit.aes = FALSE,
-            colour = "yellow", fontface = "bold", nudge_x = 300, nudge_y = 300) +
-  coord_equal(expand = FALSE) +
+             shape = 21, fill = "yellow", size = 3) +
+  geom_text(aes(cell_x, cell_y, label = seq_len(3)), data = landmarks, inherit.aes = FALSE,
+            colour = "yellow", fontface = "bold", hjust = -1) +
+  coord_fixed(xlim = c(0, 10500), expand = FALSE) +
   labs(title = "Source", x = "x (µm)", y = "y (µm)") +
-  theme_classic() +
-  theme(legend.position = "none")
-
-target_landmarks <- ggplot(he_frame, aes(x, y, fill = colour)) +
-  geom_raster() +
-  scale_fill_identity() +
-  geom_point(aes(target_x, target_y), data = landmarks, inherit.aes = FALSE,
-             shape = 21, fill = "yellow", size = 2.5) +
-  geom_text(aes(target_x, target_y, label = seq_along(landmark)), data = landmarks, inherit.aes = FALSE,
-            colour = "yellow", fontface = "bold", nudge_x = 300, nudge_y = -300) +
-  scale_y_reverse() +
-  coord_equal(xlim = c(1800, 7600), ylim = c(9000, 2400), expand = FALSE) +
-  labs(title = "Target", x = "x (µm)", y = "y (µm)") +
   theme_classic()
 
-source_landmarks + target_landmarks
+p_target <- ggplot() +
+  he_layer +
+  geom_point(aes(image_x, image_y), data = landmarks, shape = 21, fill = "yellow", size = 3) +
+  geom_text(aes(image_x, image_y, label = seq_len(3)), data = landmarks,
+            colour = "yellow", fontface = "bold", hjust = -1) +
+  scale_y_reverse() +
+  coord_fixed(xlim = c(380, 1620), ylim = c(1920, 510), expand = FALSE) +
+  labs(title = "Target", x = "x (pixels)", y = "y (pixels)") +
+  theme_classic()
+
+p_source + p_target
 ```
 
-`affine_from_landmarks()` finds the `2 x 3` matrix that takes the cells to the image. The target
-landmarks are given in micrometers, so the result takes micrometers of the cells to micrometers of
-the image. All the cells are moved with it, and `in_fit` marks the ones that the fit will use.
+`affine_from_landmarks()` finds the `2 x 3` matrix that takes the cells to the image: micrometers of
+the cells to pixels of the image. All the cells are moved with it, and `in_fit` marks the ones that
+the fit will use.
 
 ```{r affine}
 M0 <- affine_from_landmarks(from = cbind(landmarks$cell_x, landmarks$cell_y),
-                            to   = cbind(landmarks$target_x, landmarks$target_y))
-round(M0, 3)
+                            to   = cbind(landmarks$image_x, landmarks$image_y))
+round(M0, 4)
 
 # the cells of the fit: to the right of the midline
 source_cells$in_fit <- source_cells$x > 4900
@@ -208,114 +181,148 @@ source_start <- apply_affine(source_cells, M0)
 table(source_start$in_fit)
 ```
 
-The negative entry in the second row is the flip of `y`. The scale is `r round(M0[1, 1], 2)` along `x`
-and `r round(-M0[2, 2], 2)` along `y`: the section in the image is smaller than the MERFISH one,
-which is plausible for a different animal and a different preparation of the tissue. We do not rely
-on the exact numbers. Three positions read off by eye are a rough start, and `lddmm()` finds the
-remaining differences.
+<!-- The negative entry in the second row is the flip of `y`. One pixel of the image covers -->
+<!-- `r round(1 / M0[1, 1], 1)` µm of the MERFISH section along `x` and `r round(-1 / M0[2, 2], 1)` µm -->
+<!-- along `y`, against  µm on the slide: the section in the image is smaller than the MERFISH -->
+<!-- one, which is plausible for a different animal and a different preparation of the tissue. We do not -->
+<!-- rely on the exact numbers. Three positions read off by eye are a rough start, and `lddmm()` finds the -->
+<!-- remaining differences. -->
 
 The cells are drawn over the image, in cyan if they are in the fit and in orange if they are not.
 The image starts at `x = 0`, and the orange cells of the left half lie to the left of it.
 
-```{r affine-points, fig.width = 6, fig.height = 4.6}
-ggplot(he_frame, aes(x, y, fill = colour)) +
-  geom_raster() +
-  scale_fill_identity() +
-  geom_point(aes(x, y, colour = in_fit), data = source_start, inherit.aes = FALSE,
-             shape = ".", alpha = 0.5) +
+```{r affine-points, fig.width = 6.2, fig.height = 4.4}
+ggplot() +
+  he_layer +
+  geom_point(aes(x, y, colour = in_fit), data = source_start, shape = ".", alpha = 0.6) +
   scale_colour_manual(name = NULL,
                       values = c("TRUE" = "cyan", "FALSE" = "orange"),
                       breaks = c("TRUE", "FALSE"),
                       labels = c("TRUE" = "in the fit", "FALSE" = "not in the fit")) +
   guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
   scale_y_reverse() +
-  coord_equal(xlim = c(-1300, 7600), ylim = c(9000, 2400), expand = FALSE) +
-  labs(title = "Cells after the initial alignment", x = "x (µm)", y = "y (µm)") +
+  coord_fixed(xlim = c(-300, 1620), ylim = c(1920, 510), expand = FALSE) +
+  labs(title = "Cells after the initial alignment", x = "x (pixels)", y = "y (pixels)") +
   theme_classic()
 ```
 
-The cells in the fit cover the hemisphere. Away from the three landmarks they are still off by a few
-hundred micrometers: the medial edge of the image is slanted, and the edge of the cells is the
-straight cut.
+The cells in the fit cover the hemisphere. Away from the three landmarks they are still off by tens
+of pixels: the medial edge of the image is slanted, and the edge of the cells is the straight cut.
 
 ## Preparing the images
 
 The cells of the fit become a density image with `rasterize()`, with 30 µm pixels and `blur = 1.5` as
-in the MERFISH vignette. The target is the shrunk image, as an array with the channels first.
+in the MERFISH vignette. Unlike there, we rasterize the cells where they are, in micrometers, and not
+after `apply_affine()`. The source stays in micrometers and the target is in pixels, as in the STalign
+tutorial, and the initial alignment goes to `lddmm()` as its starting affine (next section). The
+arguments of `lddmm()` that we take from that tutorial are then in the units they were chosen for. The
+target is the image as it is.
 
 Both images are scaled to values between 0 and 1. The image has three channels, and `lddmm()` needs
 the same number for the source and the target, so the density is repeated in all three. The two do
 not need to look alike: the density is high where the image is dark, and `lddmm()` fits a contrast
 map between them (it is `res$fAI`), so inverting one of the images gives the same fit.
 
+`lddmm()` takes arrays with the channels first, then the rows and the columns. `aperm()` reorders the
+axes of the image to that layout. Nothing is resized.
+
 ```{r rasterize}
-fit_cells <- source_start[source_start$in_fit, ]
+fit_cells <- source_cells
 src <- rasterize(fit_cells$x, fit_cells$y, dx = 30, blur = 1.5)
 
 density <- src$M / max(src$M)
 I <- array(rep(density, 3), c(dim(density), 3))
 I <- aperm(I, c(3, 1, 2))
 
-J <- aperm(he_small, c(3, 1, 2))
-J <- (J - min(J)) / (max(J) - min(J))
+# (width, height, channels) to (channels, rows, columns)
+J <- aperm(imageData(he), c(3, 2, 1))
 
 # channels, rows, columns
 dim(I)
 dim(J)
 ```
 
-```{r rasterize-images, fig.width = 8, fig.height = 4}
-source_frame <- data.frame(x = rep(src$x, each = length(src$y)),
-                           y = rep(src$y, times = length(src$x)),
-                           density = as.vector(density))
+The figure shows the two images side by side, in the pose of the image: the density image is drawn
+from the cells after the initial alignment (with `rasterize()`, for display only), so that it has the
+pixels of the image as coordinates.
 
-source_image <- ggplot(source_frame, aes(x, y, fill = density)) +
-  geom_raster() +
-  scale_fill_gradient(low = "black", high = "white") +
-  scale_y_reverse() +
-  coord_equal(xlim = c(1800, 7600), ylim = c(9000, 2400), expand = FALSE) +
-  labs(title = "Source (after the initial alignment)", x = "x (µm)", y = "y (µm)") +
-  theme_classic() +
-  theme(legend.position = "none", panel.background = element_rect(fill = "black"))
+```{r rasterize-images, fig.width = 8, fig.height = 4.4}
+shown_start <- rasterize(source_start$x, source_start$y, dx = 6, blur = 1.5)
+src_frame <- expand.grid(y = shown_start$y, x = shown_start$x)
+src_frame$value <- as.vector(shown_start$M / max(shown_start$M))
 
-target_image <- ggplot(he_frame, aes(x, y, fill = colour)) +
+p_source <- ggplot(src_frame, aes(x, y, fill = value)) +
+  annotate("rect", xmin = -300, xmax = 1620, ymin = 510, ymax = 1920, fill = "black") +
   geom_raster() +
-  scale_fill_identity() +
+  scale_fill_gradientn(colours = gray.colors(256, start = 0, end = 1), guide = "none") +
   scale_y_reverse() +
-  coord_equal(xlim = c(1800, 7600), ylim = c(9000, 2400), expand = FALSE) +
-  labs(title = "Target", x = "x (µm)", y = "y (µm)") +
+  coord_fixed(xlim = c(-300, 1620), ylim = c(1920, 510), expand = FALSE) +
+  labs(title = "Source (after the initial alignment)", x = "x (pixels)", y = "y (pixels)") +
   theme_classic()
 
-source_image + target_image
+p_target <- ggplot() +
+  he_layer +
+  scale_y_reverse() +
+  coord_fixed(xlim = c(-300, 1620), ylim = c(1920, 510), expand = FALSE) +
+  labs(title = "Target", x = "x (pixels)", y = "y (pixels)") +
+  theme_classic()
+
+p_source + p_target
 ```
 
 ## LDDMM alignment
 
-We set the number of iterations and four more arguments. The images are scaled to values between 0
-and 1 instead of counts per pixel, so the standard deviations of the three classes are set to 0.18,
-the value of the STalign tutorial for these data. A smoother velocity field (`a = 1000` µm instead
-of 500) and a smaller velocity step (`epV = 200` instead of 2000) were found by trying a few values
-and looking at the result. We have not searched for the best ones, so treat them as a start for a
-pair of images like this one.
+We give `lddmm()` the initial alignment as its starting affine `A`, and set the number of iterations
+and a few more arguments. They are those of the STalign tutorial for this pair of images, and they
+are in its units: the source in micrometers, the target in pixels.
+
+* `A` acts on (row, column) = (y, x) coordinates, so the columns and the rows of the matrix `M0` are
+  swapped. It takes micrometers of the cells to pixels of the image.
+* The images are scaled to values between 0 and 1 instead of counts per pixel, so the standard
+  deviations of the three classes are set to 0.18.
+* The energy is a sum over the pixels of the image, and the image has 3.7 million of them per
+  channel, so its gradients are large. The steps are much smaller than the defaults: `epL = 5e-11`,
+  `epT = 5e-4` and `epV = 50`, in place of 2e-8, 0.2 and 2000. The first `diffeo_start = 100`
+  iterations only fit the affine.
+* The smoothness scale of the velocity field is the default, `a = 500` µm.
+
+These values depend on the units. If the cells are moved to pixels with `apply_affine()` before
+`rasterize()`, as in the MERFISH vignette, a unit of the source is a pixel of the image, about
+`r round(1 / sqrt(abs(det(M0[, 1:2]))), 1)` µm, and `a` and all three steps have to be rescaled (`epV` by about the fourth power of
+the ratio of the units). With the values below and the cells in pixels, the fit ran away in our
+tests: the velocity field grew as large as the image and the cells were thrown out of the tissue. We
+did not search for the best values, so treat them as a start for a pair of images like this one. The
+fit takes about 40 seconds with two threads.
 
 ```{r fit}
+# the initial alignment as a 3 x 3 matrix on (row, column) = (y, x)
+A0 <- rbind(M0[2, c(2, 1, 3)], M0[1, c(2, 1, 3)], c(0, 0, 1))
+
 res <- lddmm(
   xI = list(src$y, src$x), I = I,
-  xJ = list(he_y, he_x),   J = J,
-  a = 1000, epV = 200,
+  xJ = list(seq_len(dim(J)[2]), seq_len(dim(J)[3])), J = J,
+  A = A0,
+  niter = 200, 
+  diffeo_start = 100,
+  epL = 5e-11, epT = 5e-4, epV = 50,
   sigmaM = 0.18, sigmaB = 0.18, sigmaA = 0.18,
-  niter = 400,
   num_threads = 2
 )
 names(res)
 ```
 
-`res$A` maps source coordinates to target coordinates in **(row, column) = (y, x)** order, and acts on
-the initially aligned source (`source_start`). It stays close to the identity: the linear part
-changes by about 1%, and the shift is a few micrometers. The initial alignment did the global part,
-and the deformation is in the velocity field `v`.
+`res$A` maps source coordinates (micrometers) to target coordinates (pixels) in
+**(row, column) = (y, x)** order. It started as `A0`, so it contains the initial alignment, and the
+affine part of the fit corrected it: the scale along the rows by
+`r round(100 * (res$A[1, 1] / A0[1, 1] - 1))`% and along the columns by
+`r round(100 * (res$A[2, 2] / A0[2, 2] - 1))`%, and the shift by
+`r round(abs(res$A[1, 3] - A0[1, 3]))` and `r round(abs(res$A[2, 3] - A0[2, 3]))` pixels. The initial
+alignment came from three positions read off by eye, and in the figure of the initial alignment the
+image sticks out of the cells on the right and at the bottom. The remaining differences are in the
+velocity field `v`.
 
 ```{r result}
+round(A0, 3)
 round(res$A, 3)
 
 # largest velocity (µm per unit time)
@@ -345,116 +352,49 @@ ggplot(energy, aes(iteration, value, colour = term)) +
   theme_classic()
 ```
 
-Unlike in the MERFISH vignette, the energy does not fall all the way. The weights of the three classes
+`E` lies under `EM`, because the regularization term is four orders of magnitude smaller. Unlike in
+the MERFISH vignette, the energy does not fall all the way. The weights of the three classes
 (matching, background, artifact) stay at their starting values for the first 50 iterations and are
-estimated from the images every 5 iterations after that, so the energy steps up once at that point.
-After it, the energy falls again and is flat for the last 200 iterations or so.
+estimated from the images every 5 iterations after that. The function being minimized changes with
+them, so the energy drops right after iteration 50 and then rises again until iteration 100, and the values
+at different iterations cannot be compared. The velocity field starts to move at iteration 101
+(`diffeo_start`), and the energy falls from about 1.0e6 to 8.5e5 within 25 iterations. After that it
+stays within 3% of that value up to iteration 200.
 
 ## Transforming cell coordinates
 
-`transform_points()` moves the cells themselves. As before, give it the cells in the pose the source
-image had when it was fitted, here `source_start` (the cells after `M0`, not `source_cells`). This is
-all the cells, also the left half that the fit did not use. The fitted map is smooth and defined on
-the whole velocity grid, so it moves those cells too, but nothing in the image constrains it there:
-it is an extension of the map found on the right half, not a fit of the left half. The cells beyond
-the velocity grid, `r sum(source_start$x < min(res$xv[[2]]))` of them, get only the affine part.
+`transform_points()` moves the cells themselves. Give it the cells in the pose the source image had
+when it was fitted. Here that is `source_cells`, in micrometers, and not `source_start`: the initial
+alignment is part of `res$A`, and the result is in pixels of the image. This is all the cells, also
+the left half that the fit did not use. The fitted map is smooth and defined on the whole velocity
+grid, so it moves those cells too, but nothing in the image constrains it there: it is an extension
+of the map found on the right half, not a fit of the left half. The cells beyond the velocity grid,
+`r sum(source_cells$x < min(res$xv[[2]]) | source_cells$x > max(res$xv[[2]]) | source_cells$y < min(res$xv[[1]]) | source_cells$y > max(res$xv[[1]]))`
+of them, get only the affine part.
 
 ```{r move-cells}
-moved_cells <- transform_points(source_start, res)
+moved_cells <- transform_points(source_cells, res)
 head(moved_cells)
 ```
 
 The cells are drawn over the image before and after the fit, with the colors of the figure above.
 
-```{r cells-after, fig.width = 8, fig.height = 3.8}
-before <- ggplot(he_frame, aes(x, y, fill = colour)) +
-  geom_raster() +
-  scale_fill_identity() +
-  geom_point(aes(x, y, colour = in_fit), data = source_start, inherit.aes = FALSE,
-             shape = ".", alpha = 0.3) +
-  scale_colour_manual(name = NULL,
-                      values = c("TRUE" = "cyan", "FALSE" = "orange"),
-                      breaks = c("TRUE", "FALSE"),
-                      labels = c("TRUE" = "in the fit", "FALSE" = "not in the fit")) +
-  guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
-  scale_y_reverse() +
-  coord_equal(xlim = c(-1300, 7600), ylim = c(9000, 2400), expand = FALSE) +
-  labs(title = "After the initial alignment", x = "x (µm)", y = "y (µm)") +
-  theme_classic()
-
-after <- ggplot(he_frame, aes(x, y, fill = colour)) +
-  geom_raster() +
-  scale_fill_identity() +
-  geom_point(aes(x, y, colour = in_fit), data = moved_cells, inherit.aes = FALSE,
-             shape = ".", alpha = 0.3) +
-  scale_colour_manual(name = NULL,
-                      values = c("TRUE" = "cyan", "FALSE" = "orange"),
-                      breaks = c("TRUE", "FALSE"),
-                      labels = c("TRUE" = "in the fit", "FALSE" = "not in the fit")) +
-  guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
-  scale_y_reverse() +
-  coord_equal(xlim = c(-1300, 7600), ylim = c(9000, 2400), expand = FALSE) +
-  labs(title = "After LDDMM", x = "x (µm)", y = "y (µm)") +
-  theme_classic()
-
-before + after + plot_layout(guides = "collect")
+```{r cells-after, fig.width = 8, fig.height = 4.2}
+g_list <- list()
+data_list <- list(source_start, moved_cells)
+title_list <- c("After the initial alignment", "After LDDMM")
+for (i in 1:2) {
+  g_list[[i]] <- ggplot() +
+    he_layer +
+    geom_point(aes(x, y), data = data_list[[i]], shape = ".", alpha = 0.3, color = "orange") +
+    guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
+    scale_y_reverse() +
+    coord_fixed(xlim = c(-300, 1620), ylim = c(1920, 510), expand = FALSE) +
+    labs(title = title_list[i], x = "x (pixels)", y = "y (pixels)") +
+    theme_classic()
+}
+g_list[[1]] + g_list[[2]] + patchwork::plot_layout(guides = "collect")
 ```
 
-The right half now follows the outline of the image. The left half continues it smoothly across the
-cut, into the empty area to the left of the image.
-
-## Cells without a match
-
-Some of the cells in the fit land where the image has no tissue. LDDMM cannot remove them, but it
-knows about them. `res$WM` is the weight of the matching class at each pixel of the image, near 1
-where the deformed source and the target agree and near 0 where the model assigns the pixel to the
-background or artifact class. We read it at the pixel of each moved cell. The weight describes the
-source image that was fitted, so we only use it for the cells in the fit. The other cells get their
-own group.
-
-```{r weights}
-pixel_row <- round((moved_cells$y - he_y[1]) / (k * pixel_um)) + 1
-pixel_col <- round((moved_cells$x - he_x[1]) / (k * pixel_um)) + 1
-pixel_row <- pmin(pmax(pixel_row, 1), nrow(res$WM))
-pixel_col <- pmin(pmax(pixel_col, 1), ncol(res$WM))
-
-moved_cells$WM <- res$WM[cbind(pixel_row, pixel_col)]
-moved_cells$group <- ifelse(!moved_cells$in_fit, "not in the fit",
-                            ifelse(moved_cells$WM > 0.5, "matched", "no match"))
-
-table(moved_cells$group)
-```
-
-The cells of the fit without a match, in red, are mostly in a strip along the medial edge, where the
-straight cut keeps more of the section than the image shows, and in the ventral notch. They are
-`r round(100 * mean(moved_cells$group[moved_cells$in_fit] == "no match"), 1)`% of the cells in the fit.
-
-```{r unmatched, fig.width = 6, fig.height = 4.6}
-ggplot(he_frame, aes(x, y, fill = colour)) +
-  geom_raster() +
-  scale_fill_identity() +
-  geom_point(aes(x, y, colour = group), data = moved_cells, inherit.aes = FALSE,
-             shape = ".", alpha = 0.5) +
-  scale_colour_manual(name = NULL,
-                      values = c("matched" = "cyan", "no match" = "red", "not in the fit" = "orange"),
-                      breaks = c("matched", "no match", "not in the fit")) +
-  guides(colour = guide_legend(override.aes = list(shape = 16, size = 3, alpha = 1))) +
-  scale_y_reverse() +
-  coord_equal(xlim = c(-1300, 7600), ylim = c(9000, 2400), expand = FALSE) +
-  labs(title = "Weights of the matching class", x = "x (µm)", y = "y (µm)") +
-  theme_classic()
-```
-
-To keep only the cells that have a counterpart in the image, as STalign does in its tutorial, use
-`moved_cells[moved_cells$group == "matched", ]`.
-
-## Limitations
-
-The result is only as good as the images can tell. The cell density and the H&E stain share the
-outline of the section and a few structures, such as the hippocampus, and little else, so away from
-those the fit is only weakly constrained. There is no ground truth for these data, so the quality of
-the alignment is judged from the overlays, and the three landmarks, the estimate of the pixel size
-and the arguments of `lddmm()` were chosen by eye, not tuned. The left half of the section has no
-counterpart in the image, so its cells are placed by an extension of the map, which the image does
-not check. `transform_points()` moves cells from the source to the target, not back, and works on 2D
-fits only.
+The cells of the fit now follow the outline of the image. The left half continues it smoothly across
+the cut, into the empty area to the left of the image.
